@@ -5,8 +5,8 @@
 > `content_policy` request and response fields) are additions to `/v1`; the
 > claim a certificate may carry about cleaning is subject to change until released.
 
-An organization can decide, on the ID Side dashboard, what must not leave its
-applications in a prompt: e-mail addresses, phone numbers, payment cards, IBANs,
+An organization can decide, strainer by strainer on the ID Side dashboard, what
+must not leave in a prompt sent with that strainer's keys: e-mail addresses, phone numbers, payment cards, IBANs,
 French identifiers, provider API keys and tokens, private keys, credentials, and
 its own terms, domains and reference patterns. For each, it chooses **mask** (the
 value is replaced, the call goes out) or **block** (the call does not go out).
@@ -148,8 +148,8 @@ An organization can add its own entries: **terms** (case and accents ignored,
 whole words), **domains** (the domain and its subdomains, in e-mail addresses,
 URLs and host names) and **patterns** (`#` a digit, `@` a letter, `*` a run of
 letters and digits, anything else literal: `PRJ-####`). There are no free
-regular expressions: a badly written one could stall every call of an
-application, and two languages do not read one alike.
+regular expressions: a badly written one could stall every call of a
+strainer, and two languages do not read one alike.
 
 ## What it does not catch
 
@@ -353,7 +353,7 @@ could not read would make it refuse the whole report; left out, the blocked
 call is still counted, under no model. The report holds no identity and no
 part of the prompt.
 
-A report the cloud keeps — one under a revision of the application's policy,
+A report the cloud keeps — one under a revision of the strainer's policy,
 for rules that revision sets to *block* — is recorded in the organization's
 ledger as a blocked call, with its own certificate number (`evt_…`, which
 `GET /v1/verify/{number}` answers with `status: "blocked"`). That entry is the

@@ -66,7 +66,8 @@ from one of two places:
 
 - **the dashboard**, after signing up at
   <https://sdk.idside.eu/signup> — a free plan exists, and
-  <https://sdk.idside.eu/pricing> says what it covers;
+  <https://sdk.idside.eu/pricing> says what it covers: create a strainer (the
+  rules every call made with its keys follows), then copy its test key;
 - **the no-account sandbox**, *Test without an account* on
   <https://sdk.idside.eu/sdk> — an `sk_test_` key valid for 24 hours and
   limited to 20 calls, to see a real certificate before you sign up.
@@ -295,7 +296,7 @@ token = one request**. Full claim list in
 
 ### Where to see it
 
-- **The ledger**, in the ID Side dashboard: one entry per authorized call, with
+- **The ledger**, under *Certificates* in the ID Side dashboard: one entry per authorized call, with
   its token id, and one per call the policy held or the SDK blocked, by its
   certificate number (`evt_…`) — the audit trail you show a data protection
   authority. Its export is sealed by ID Side, and anyone can check it without an

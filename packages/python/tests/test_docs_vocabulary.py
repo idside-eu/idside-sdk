@@ -155,3 +155,80 @@ def test_the_old_words_are_refused_in_prose_and_left_in_code() -> None:
     assert _old_words("[step 7](#7-verify-a-proof-yourself)") == []
     assert _old_words("Enforcement splits along two axes; we enforce it") == []
     assert _old_words("what the stand-ins observed") == []
+
+
+# What an organization creates on the dashboard is a strainer: its keys, its
+# rules and its prompt-cleaning policy are the strainer's. The guides once
+# called it an "application", from the days when getting started meant
+# creating one; that screen is gone, and a reader told to "create an app"
+# looks for a button that no longer exists.
+#
+# "Application" keeps two meanings here, and neither is refused: the
+# developer's own software ("your application", an ASGI application), and, on
+# the Preference Center's side, the application that asks its users, which the
+# dashboard still calls an application. The phrases below are the ones that
+# named the strainer; those of an application that asks are exempted whole.
+_STRAINER_NAMED_APP = re.compile(
+    r"\bcreate (?:an?|your|the) app(?:lication)?\b"
+    r"|\b(?:an?|the|this|your) app(?:lication)?'s (?:prompt-cleaning )?policy\b"
+    r"|\bthe app is suspended\b"
+    r"|\bthis application cleans\b"
+    r"|\bmust not leave its applications\b"
+    r"|\bHow an application decides\b"
+    r"|\bAn application can also refuse options\b"
+    r"|\bevery call of an application\b",
+    re.IGNORECASE,
+)
+
+#: An application that asks its users: the dashboard still calls it one.
+_ASKING_APPLICATION = (
+    "create an application and its publishable key in the dashboard",
+)
+
+
+def _strainer_named_app(text: str) -> list[str]:
+    for code in (_FENCE, _INLINE_CODE, _ANCHOR, _LINK_TARGET):
+        text = code.sub(" ", text)
+    prose = _prose(text)
+    for phrase in _ASKING_APPLICATION:
+        prose = prose.replace(phrase, " ")
+    return [
+        prose[max(0, found.start() - 40) : found.end() + 40]
+        for found in _STRAINER_NAMED_APP.finditer(prose)
+    ]
+
+
+def test_the_documents_call_what_an_organization_creates_a_strainer() -> None:
+    read = {path.relative_to(_ROOT).as_posix() for path in _PROSE_DOCUMENTS}
+    assert {"docs/quickstart-python.md", "docs/prompt-cleaning.md"} <= read
+
+    said = {
+        path.relative_to(_ROOT).as_posix(): mentions
+        for path in _PROSE_DOCUMENTS
+        if (mentions := _strainer_named_app(path.read_text(encoding="utf-8")))
+    }
+
+    assert said == {}, (
+        "What an organization creates on the dashboard is a strainer. Where "
+        "the sentence is about an application that asks its users, add it "
+        "to _ASKING_APPLICATION."
+    )
+
+
+def test_the_strainer_rule_leaves_the_developers_application_alone() -> None:
+    assert len(_strainer_named_app("Create an app, get an API key")) == 1
+    assert len(_strainer_named_app("the application's prompt-cleaning policy")) == 1
+    assert len(_strainer_named_app("| the app is suspended by fraud |")) == 1
+    assert len(_strainer_named_app("what must not leave its\napplications")) == 1
+    assert _strainer_named_app("cd /path/to/your-application") == []
+    assert _strainer_named_app("FastAPI and other ASGI applications") == []
+    assert _strainer_named_app("If your application asks its users") == []
+    assert _strainer_named_app("`application/json`") == []
+    assert _strainer_named_app(f"> {_ASKING_APPLICATION[0]}") == []
+
+
+def test_every_asking_application_phrase_is_still_in_the_documents() -> None:
+    everything = " ".join(_prose(path.read_text("utf-8")) for path in _DOCUMENTS)
+
+    for phrase in _ASKING_APPLICATION:
+        assert phrase in everything, phrase

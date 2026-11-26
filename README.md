@@ -105,7 +105,7 @@ ACT tokens **offline** — `verify_act()` / `verifyAct()`: signature against the
 public JWKS, `ES256` pinned, expiry, and the request binding, with no call to
 ID Side. This repository verifies; it never signs.
 
-An organization can also decide what must not leave its applications in a
+An organization can also decide, strainer by strainer, what must not leave in a
 prompt — addresses, cards, IBANs, keys, its own terms — and both SDKs mask or
 block it **inside your process, before the call is hashed and sent**: the
 prompt never reaches ID Side, only counts do. It reduces that risk; it does not

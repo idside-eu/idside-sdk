@@ -96,7 +96,8 @@ from one of two places:
 
 - **the dashboard**, after signing up at
   <https://sdk.idside.eu/signup> — a free plan exists, and
-  <https://sdk.idside.eu/pricing> says what it covers;
+  <https://sdk.idside.eu/pricing> says what it covers: create a strainer (the
+  rules every call made with its keys follows), then copy its test key;
 - **the no-account sandbox**, *Test without an account* on
   <https://sdk.idside.eu/sdk> — an `sk_test_` key valid for 24 hours and
   limited to 20 calls, to see a real certificate before you sign up.

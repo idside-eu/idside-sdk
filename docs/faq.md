@@ -146,8 +146,9 @@ Two consequences worth being explicit about:
   request can check whether it produced a given hash. That is the entire point —
   it is what makes "this token belongs to this request" verifiable. It does not
   let ID Side reconstruct your prompt.
-- **The identifier is yours.** ID Side stores a per-app pseudonymous form (`sub`
-  in the token is a `user_pseudo_id`, scoped per app, never a raw identifier).
+- **The identifier is yours.** ID Side stores a per-strainer pseudonymous form
+  (`sub` in the token is a `user_pseudo_id`, scoped per strainer, never a raw
+  identifier).
   Pass an opaque internal id rather than an email address, and the pseudonym
   chain stays clean end to end.
 

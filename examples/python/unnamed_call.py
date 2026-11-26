@@ -33,8 +33,8 @@ PROMPT = "Draft a polite reply to this supplier."
 def cloud_stub(request: httpx.Request) -> httpx.Response:
     """Stands in for sdk.idside.eu, and prints what the SDK sent it."""
     if request.url.path == "/v1/content-policy":
-        # Before its first call the SDK asks for the application's prompt-
-        # cleaning policy; this application cleans nothing (see
+        # Before its first call the SDK asks for the strainer's prompt-
+        # cleaning policy; this strainer cleans nothing (see
         # replay_cleaning.py and docs/prompt-cleaning.md).
         return httpx.Response(200, json={"enabled": False})
     sent = json.loads(request.content)

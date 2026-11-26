@@ -85,7 +85,7 @@ years from now with whatever SDK they have. So:
 - **The request-hash function is frozen.** `sha256:` + SHA-256 of the
   [JCS](https://www.rfc-editor.org/rfc/rfc8785) canonicalisation of the caller's
   pre-enforcement payload, excluding the identity parameter and per-request
-  transport headers — after prompt cleaning, when the application cleans
+  transport headers — after prompt cleaning, when the strainer cleans
   prompts, so the hash is of what leaves. Forced parameters and constraint
   transformations happen afterward and are not added to the hash
   ([spec §3.1](./spec/act-token.md#31-request_hash--canonicalization)). Changing

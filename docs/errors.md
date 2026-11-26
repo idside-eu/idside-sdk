@@ -188,7 +188,7 @@ Raised when:
 That last case matters: a partially understood answer is treated as no answer.
 The SDK never infers a decision from a malformed response.
 
-It is also raised when the application's [prompt-cleaning
+It is also raised when the strainer's [prompt-cleaning
 policy](./prompt-cleaning.md) cannot be fetched — the same failures, on
 `/v1/content-policy` or the key set — and no policy fetched earlier is still
 within its validity (at most fifteen minutes). The message then names the
@@ -248,8 +248,8 @@ The `reason` attribute qualifies the denial when the cloud provides one:
 
 | `reason` | Meaning | What to do |
 | --- | --- | --- |
-| `"fraud_suspended"` | the app is suspended by fraud detection | contact ID Side support through the dashboard |
-| `"organization_suspended"` | your organization's whole account is stopped | this is billing or compliance, not your app — talk to whoever owns the account |
+| `"fraud_suspended"` | the strainer the key belongs to is suspended by fraud detection | contact ID Side support through the dashboard |
+| `"organization_suspended"` | your organization's whole account is stopped | this is billing or compliance, not one strainer — talk to whoever owns the account |
 | `"policy_hold"` | the organization's policy cannot apply to this call, and the strainer blocks the call's provider — [below](#policy_hold--a-call-the-policy-held) | no option in your code lets a held call out: change what the call names, or ask whoever sets the policy. Changing what the call names is a change to your integration, never a fallback in an error handler: catching `policy_hold` to retry the call elsewhere would route around the organization's decision |
 | `None` / `undefined` | a 403 whose reason the SDK does not qualify — today, a secret key without the `authorize` scope (`insufficient_scope`) | honor it, and read the message: the cloud's detail names the missing scope. Mint a key that carries it |
 
@@ -334,7 +334,7 @@ call out, but what the call names is your code's, and the policy is its owner's:
 | `provider_not_allowed` | no longer produced since the list of allowed providers was removed; a call is now held only for the other kinds | — | — |
 | `option_not_enforced` | the policy refuses `option`, and nothing applies that refusal to this provider, endpoint or model — or only a credential you have not labelled could | the provider, endpoint and model it calls: one that applies the refusal, such as a model the provider's descriptor covers; and, where the refusal needs a dedicated credential, labelling one that carries it in `credentials` ([credential routing](./providers.md#6-credential-routing)) | the policy, and the provider account setting declared to ID Side that applies it, where one exists |
 | `basis_not_established` | the call would be signed `legal_basis: "not_established"` — the organization has declared no basis. Listed with what held the call; never the cause of a hold on its own | nothing: naming the person or not changes nothing here | the basis, declared on the dashboard |
-| `content_engine_unverified` | the call declared a [prompt cleaning](./prompt-cleaning.md#what-the-cloud-is-told) that could not be verified: the challenge is missing, was not issued for this application, or was answered wrongly or more than an hour after it expired; or the policy digest is none of this application's | the SDK it runs: a released version, unmodified, on a machine whose clock is set (NTP) — a rebuilt or patched engine answers the challenge wrongly | nothing to set: the call is listed with its deviation on the organization's dashboard |
+| `content_engine_unverified` | the call declared a [prompt cleaning](./prompt-cleaning.md#what-the-cloud-is-told) that could not be verified: the challenge is missing, was not issued for this strainer, or was answered wrongly or more than an hour after it expired; or the policy digest is none of this strainer's | the SDK it runs: a released version, unmodified, on a machine whose clock is set (NTP) — a rebuilt or patched engine answers the challenge wrongly | nothing to set: the call is listed with its deviation on the organization's dashboard |
 
 What your code controls is a change to your integration, not a fallback in an
 error handler: retrying the same call is held again. Whether calls like it are
@@ -943,7 +943,7 @@ cleaning declared.
 ## `ContentPolicyError`
 
 The [prompt-cleaning policy](./prompt-cleaning.md) the cloud sent cannot be
-applied: its signature, type, issuer, expiry, application or digest did not
+applied: its signature, type, issuer, expiry, strainer or digest did not
 check out, or it is a document this SDK does not read (a malformed entry, a
 newer `schema`). The SDK is fail-closed: a policy it cannot apply is never
 replaced by no policy, so **the AI call was not made**. The message names the

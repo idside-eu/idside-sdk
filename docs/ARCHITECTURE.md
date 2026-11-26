@@ -42,14 +42,14 @@ produces the same forced parameters and the same signed certificate; what differ
 
 Nothing in the SDK switches between them: `source` and `legal_basis` are
 mandatory fields of the authorize response, copied into the ACT token, and both
-SDKs carry them as opaque strings. How an application decides is a property of
-the account, not of the integration. A value the cloud adds needs no SDK
+SDKs carry them as opaque strings. How a call is decided is a property of the
+account and of the strainer the key belongs to, not of the integration. A value the cloud adds needs no SDK
 release: `public_task`, `legal_obligation` and `vital_interests` were added that
 way.
 
 **Naming the person is optional.** A call that names nobody carries no identity
 field; the cloud takes the API key as the certificate's subject (`sub` is then a
-pseudonymous subject of the key, scoped per app like a person's) and answers
+pseudonymous subject of the key, scoped per strainer like a person's) and answers
 `binding: "api_key"`. The SDKs accept that answer on such a call and on no
 other, and refuse any other binding on it, so a certificate can never claim a subject
 the call did not have.
@@ -134,7 +134,7 @@ year is refused from the moment it exists for everyone who answered before it
 did: there is nothing to migrate and no list to keep.
 
 An organization's policy is the deliberate exception. There the policy is the
-only thing that speaks, expressed as refusals over the application's base state,
+only thing that speaks, expressed as refusals over the strainer's base state,
 and an option the policy does not mention is left unanswered rather than
 refused: a base that already refused everything would make every policy
 identical. A state signed under a policy can therefore be partial.

@@ -160,8 +160,8 @@ question.
 Nothing in your integration selects how a call is decided. `source` and
 `legal_basis` are mandatory fields of the authorize response, copied into the
 ACT token, and both SDKs treat them as opaque strings — they never branch on the
-value. How an application decides is a property of the application in the ID
-Side account the key belongs to. Your code is identical either way; read the
+value. How a call is decided is a property of the strainer the key belongs to,
+in the organization's ID Side account. Your code is identical either way; read the
 fields back off the certificate if you want to know what applied. Their lists of
 values only grow, and a new value reaches your code with no SDK release —
 `public_task`, `legal_obligation` and `vital_interests` arrived this way — so do
@@ -196,15 +196,15 @@ asks, a policy can still refuse options for everyone; it changes what applies
 and stamps nothing — `source` and `legal_basis` stay what the person's own
 answer, or their silence, made them.
 
-Whichever way an application decides, every token says **who refused** each
+However a call is decided, every token says **who refused** each
 option — the person, their silence, the organization, a team, or the
-application — in its
+strainer (on an application that asks, the application) — in its
 [`refused_by`](./spec/act-token.md#refused_by--who-refused) claim. A refusal
-your organization or your application adds is written under its own name,
+your organization or your strainer adds is written under its own name,
 never under the person's.
 
-An application can also refuse options on its own, for everyone who uses it —
-from its page on the ID Side dashboard, never from your code. It is a refusal
+A strainer can also refuse options on its own, for every call made with its
+keys — from its page on the ID Side dashboard, never from your code. It is a refusal
 and nothing else: it cannot accept anything on anybody's behalf, it does not
 change `source` or `legal_basis`, and the certificate writes it under `app`. On an
 application that asks, describe it as what it is — "this application refuses X,
