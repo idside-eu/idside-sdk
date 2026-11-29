@@ -1,9 +1,9 @@
 # Prompt cleaning
 
-> **Status.** Unreleased: this page describes what the next release of both
-> SDKs does. The wire fields it names (`/v1/content-policy`, the
-> `content_policy` request and response fields) are additions to `/v1`; the
-> claim a certificate may carry about cleaning is subject to change until released.
+> **Status.** Shipped in `0.1.0.dev4` of both SDKs (`idside` on PyPI,
+> `@idside/sdk` on npm). The wire fields it names (`/v1/content-policy`, the
+> `content_policy` request and response fields) are additions to `/v1`, and
+> the claim a certificate carries about cleaning is signed, so never renamed.
 
 An organization can decide, strainer by strainer on the ID Side dashboard, what
 must not leave in a prompt sent with that strainer's keys: e-mail addresses, phone numbers, payment cards, IBANs,
@@ -137,17 +137,19 @@ list, and its id is what a policy names and what counts are reported under.
 | Banking | `credit_card`, `iban`, `bic` | Luhn and card network; mod 97 and country length; BIC country, next to the word BIC or SWIFT |
 | French identifiers | `fr_nir`, `fr_siren`, `fr_siret`, `fr_vat`, `fr_plate` | NIR key (Corsica included); Luhn (La Poste rule included), next to SIREN / SIRET; VAT key |
 | AI provider keys | `key_openai`, `key_anthropic`, `key_google`, `key_mistral`, `key_deepseek`, `key_idside` | prefix and length; a Mistral key next to the word Mistral |
-| Technical keys | `key_aws`, `key_github`, `key_gitlab`, `key_slack`, `key_stripe`, `key_twilio`, `key_sendgrid`, `key_npm`, `key_pypi`, `key_azure`, `jwt`, `bearer_token` | prefix and shape |
+| Technical keys and tokens | `key_aws`, `key_github`, `key_gitlab`, `key_slack`, `key_stripe`, `key_twilio`, `key_sendgrid`, `key_npm`, `key_pypi`, `key_azure`, `jwt`, `bearer_token` | prefix and shape |
 | Secrets | `private_key`, `connection_string_password`, `url_credentials` | format |
 | Generic secrets | `generic_secret` (`password=…`, `"api_key": "…"`) | a name that says secret; off by default — it also finds values that are not secrets |
 
 Each rule's `description` in the catalogue says what it reads, in one
 sentence, and the forms it leaves aside.
 
-An organization can add its own entries: **terms** (case and accents ignored,
-whole words), **domains** (the domain and its subdomains, in e-mail addresses,
-URLs and host names) and **patterns** (`#` a digit, `@` a letter, `*` a run of
-letters and digits, anything else literal: `PRJ-####`). There are no free
+An organization can add its own entries: **terms** (a word or phrase, two
+characters at least; case and accents ignored, whole words), **domains** (the
+domain and its subdomains, in e-mail addresses, URLs and host names) and
+**patterns** (`#` a digit, `@` a letter, `*` a run of letters and digits, never
+followed by a letter, a digit, `#`, `@` or another `*`; anything else literal,
+and at least one character written as is: `PRJ-####`). There are no free
 regular expressions: a badly written one could stall every call of a
 strainer, and two languages do not read one alike.
 
@@ -209,8 +211,9 @@ engine masks less than it did, except where a named exclusion says why
 - a complete private key whose lines hold a placeholder, left by an earlier
   cleaning or typed (`Comment: [EMAIL_1]`): under Mask it leaves whole and is
   not counted; under Block the call is blocked;
-- a password assigned to a name the catalogue does not list, a name written in
-  camelCase (`dbPass`) included, unless `generic_secret` is on; a lookup of the
+- a password assigned to a name the catalogue does not list, unless
+  `generic_secret` is on — and, even then, a name written in camelCase or glued
+  to another word (`dbPass`, `mypassword`); a lookup of the
   environment (`os.environ[…]`, `os.getenv("…")`, `process.env.…`) or a
   reference to a variable in braces (`${NAME}`), in an assignment or as the
   password of a URL (`postgres://app:${DB_PASSWORD}@db`), is a name, not a
@@ -326,7 +329,10 @@ On every cleaned call, `/v1/authorize` receives an optional field:
   refused;
 - `challenge`: texts the cloud sent with the policy, cleaned by this SDK and
   hashed; an engine that does not clean them as the published one does gives a
-  wrong answer, which the cloud records as an anomaly. A challenge stands as
+  wrong answer, which the cloud records as an anomaly: the deviation
+  `content_engine_unverified`, signed in the certificate — or, when the
+  strainer blocks the call's provider, the call is held (`policy_hold`). A
+  challenge stands as
   long as the policy it came with (fifteen minutes, and a minute more), and
   does not prevent the replay of an answer within that window; after it, and
   until an hour after the policy expired, a right answer only makes the call
@@ -368,8 +374,8 @@ and within the hour after it expired (a clock behind, an answer served again by
 a cache) — either way the SDK fetches the policy at once; `anomaly` means
 something did not check out, a right answer more than an hour late included;
 `not_applied` means the call
-declared nothing. The answer never changes the call in
-progress. Releases before this one send no `content_policy` field: their calls
+declared nothing. The answer itself never changes the call in progress: an
+anomaly has already been signed as a deviation, or has held the call. Releases before `0.1.0.dev4` send no `content_policy` field: their calls
 are authorized as before, uncleaned, and the dashboard shows them as such.
 
 ## Replaying a request

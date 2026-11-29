@@ -67,7 +67,9 @@ from one of two places:
 - **the dashboard**, after signing up at
   <https://sdk.idside.eu/signup> — a free plan exists, and
   <https://sdk.idside.eu/pricing> says what it covers: create a strainer (the
-  rules every call made with its keys follows), then copy its test key;
+  rules every call made with its keys follows), then copy its test key. Its
+  production key (`sk_live_…`) is created when you take the strainer to
+  production, and shown once;
 - **the no-account sandbox**, *Test without an account* on
   <https://sdk.idside.eu/sdk> — an `sk_test_` key valid for 24 hours and
   limited to 20 calls, to see a real certificate before you sign up.
@@ -170,7 +172,8 @@ import os
 import httpx
 from idside import verify_act
 
-jwks_url = f"{os.environ['IDSIDE_BASE_URL']}/.well-known/jwks.json"
+base_url = os.environ.get("IDSIDE_BASE_URL") or "https://sdk.idside.eu"
+jwks_url = f"{base_url}/.well-known/jwks.json"
 if jwks_url.startswith("https://"):
     proof = verify_act(token, jwks_url=jwks_url, request_hash=expected_hash)
 else:  # a cloud on your own machine: its key set, and its test issuer
@@ -230,8 +233,9 @@ the widget's iframe
 
 ### Async clients
 
-`AsyncOpenAI`, `AsyncAnthropic` and their equivalents are wrapped the same way,
-with the same call:
+`AsyncOpenAI` and `AsyncAnthropic` are wrapped the same way, with the same
+call (two async surfaces are refused instead, see
+[known limitations](#known-limitations)):
 
 ```python
 from openai import AsyncOpenAI
@@ -268,26 +272,32 @@ Between your call and OpenAI's servers, the SDK:
 1. computed a `request_hash` — SHA-256 over the RFC 8785 canonical form of your
    caller payload, with identity and per-request headers excluded, before any
    forced parameter or local constraint transformation;
-2. sent `POST /v1/authorize` to your configured ID Side service with the
+2. fetched the strainer's signed prompt-cleaning policy
+   (`GET /v1/content-policy`) and cleaned the call under it, when it enables
+   something — a *block* rule stops the call here — and hashed the cleaned
+   payload again when the policy masked something, so the hash is of what
+   leaves ([prompt cleaning](./prompt-cleaning.md));
+3. sent `POST /v1/authorize` to your configured ID Side service with the
    identifier or UBT, provider, model, call site, credential posture labels
-   and request hash. The authorization request contains no prompt, messages,
+   and request hash — and, on a cleaned call, what cleaning was applied, never
+   a masked value. The authorization request contains no prompt, messages,
    provider secret or model response; those conversation contents travel only
    between your backend and the provider;
-3. applied the parameters the cloud decided (`store: false` for an OpenAI
+4. applied the parameters the cloud decided (`store: false` for an OpenAI
    opt-out, for example) — the cloud decides, the SDK never has a policy table;
-4. attached the cloud-signed ACT token as the `X-AI-Consent-Token` header;
-5. called OpenAI.
+5. attached the cloud-signed ACT token as the `X-AI-Consent-Token` header;
+6. called OpenAI.
 
 Meanwhile the cloud appended an entry to its immutable, hash-chained ledger. If
-any of steps 2–4 could not complete, step 5 does not happen at all —
+any of steps 1–5 could not complete, step 6 does not happen at all —
 [fail-closed](./concepts.md#9-fail-closed).
 
 ### What the ACT token proves
 
 The token is an `ES256` JWT, valid one hour, signed with a key that exists only
-in the ID Side cloud. Attached to *this* request, it attests that at this instant
-the policy or consent state that applies to the call was checked, records where
-that decision came from (`source`), on what legal basis, and what the subject is
+in the ID Side cloud. Attached to *this* request, it records that at this instant
+the policy or consent state that applies to the call was checked, where
+that decision came from (`source`), the legal basis declared for it, and what the subject is
 and how strongly it was bound (`binding: "api_key" | "user_id" | "ubt"`).
 
 It carries the `request_hash`, so it is worthless on any other request: **one
@@ -334,7 +344,7 @@ with one deliberate exception: `UnenforcedCallError` derives from
 `BaseException`, so that neither `except IDSideError` nor a provider library's
 blanket `except Exception` can swallow a consent stop
 ([why](./errors.md#catching-it-the-one-asymmetry-between-the-sdks)). The
-[error catalogue](./errors.md) documents all nineteen enforcement types — plus
+[error catalogue](./errors.md) documents all twenty-one enforcement types — plus
 twelve more for local token verification — when each fires and what to do about
 it.
 
@@ -356,17 +366,21 @@ authorize call_site=chat.completions.create model=gpt-4o-mini subject=8f1c2ab90d
 enforced call_site=chat.completions.create forced=store routed=false
 ```
 
-Seven events: `wrap` (which descriptor matched, how many entry points were
+Ten events: `wrap` (which descriptor matched, how many entry points were
 patched, what the net came to), `authorize` (what the cloud answered and how
 long it took), `authorize_failed`, `enforced` (the call is going out),
 `refused` (a constraint stopped it locally), `passthrough` (an alias that
-was already enforced upstream) and `resume` (an overloaded helper called in the
+was already enforced upstream), `resume` (an overloaded helper called in the
 form that replays an existing response instead of creating one, so there was
-nothing to authorize — see [`responses.stream()`](./providers.md#3-intercepted-call-sites)).
+nothing to authorize — see [`responses.stream()`](./providers.md#3-intercepted-call-sites)),
+and three from [prompt cleaning](./prompt-cleaning.md): `cleaned` (the policy
+applied, and how many values each rule masked), `content_blocked` (a *block*
+rule stopped the call) and `content_policy_failed` (the policy could not be
+fetched or checked).
 Each record also carries a structured payload at `record.idside`, for
 applications that log as JSON.
 
-The Node SDK emits the first six, and its `authorize` and `enforced` lines are
+The Node SDK emits all of them but `resume`, and its `authorize` and `enforced` lines are
 identical to these. Its `wrap` line differs on purpose, in two fields. `mode=`
 is always `async` there, the only shape of client it has. `call_sites=` counts
 fewer entry points for the same client — 4 for an OpenAI client, where this SDK
@@ -440,7 +454,7 @@ class FakeDecision:
 
 
 class FakeCloud:
-    """Stands in for idside.eu. The real cloud signs the ACT token."""
+    """Stands in for the ID Side cloud. The real cloud signs the ACT token."""
 
     def authorize(
         self,
@@ -587,7 +601,9 @@ print(dict(proof.consent_state), proof.source, proof.legal_basis)
 the lowercase SHA-256 of the RFC 8785 canonical form of `payload`, prefixed
 `sha256:`. It is the same value Node's `requestHash()` returns for the same
 payload. Leave out what the SDK leaves out — `user_id`, `ubt`, `extra_headers` —
-and do not add what the cloud forced afterwards (`store=False`). Pass JSON
+and do not add what the cloud forced afterwards (`store=False`). When the
+strainer's policy masked something, hash the cleaned request, placeholders and
+all: the hash is always of what left ([prompt cleaning](./prompt-cleaning.md#replaying-a-request)). Pass JSON
 values (a dict of dicts, lists, strings, numbers, booleans and `None`); anything
 else raises `ValueError`.
 
@@ -601,7 +617,7 @@ raises an [`ActVerificationError`](./errors.md#verification-errors) subclass;
 its existence *is* the success signal.
 
 Which layer refused each option — the person, their silence, the organization,
-a team or the application — is the `refused_by` claim, read from `claims`:
+a team or the strainer — is the `refused_by` claim, read from `claims`:
 
 ```python
 refused_by = proof.claims.get("refused_by")   # None on a token older than the claim
@@ -630,7 +646,7 @@ Six details worth knowing:
   it, a genuine token from another call would pass.
 - **A test key's certificate verifies: read `proof.mode`.** A call made with an
   `sk_test_` key against the ID Side service — the sandbox key included — is
-  signed by the production key and carries `iss: idside.eu`, so it passes
+  signed by the production signing key and carries `iss: idside.eu`, so it passes
   `verify_act()` with the default options. Only `proof.mode` tells it apart:
   `"test"` or `"live"`, the mode of the API key that minted it. Check
   `proof.mode == "live"` before you treat a certificate as production evidence. A
@@ -643,7 +659,8 @@ Six details worth knowing:
   unless you set `allow_test_issuer=True`.
 - **Auditing an old call needs `now=`.** ACT tokens live one hour, so an archived
   certificate is expired against the wall clock. Pass the instant you are auditing —
-  `verify_act(token, jwks=jwks, now=ledger_entry["issued_at"])` — and the answer
+  `verify_act(token, jwks=jwks, now=called_at)`, where `called_at` is the
+  call's instant in epoch seconds (a ledger entry's `occurred_at`, converted) — and the answer
   becomes "was this certificate valid when the call was made?".
 
 `now=` moves **only** the `exp` / `iat` / `nbf` window. The signature, `alg`,
@@ -673,6 +690,11 @@ implementing it in another language.
   unproven call out. Use the blocking surface of that client, or a different
   provider, until a descriptor declares those call sites. The async clients of
   `openai` and `anthropic` are fully enforced.
+- **`mistralai`'s `_async` methods are refused, not enforced**
+  (`chat.complete_async`, `chat.stream_async`, and the same on `fim`, `agents`
+  and `beta.conversations`): no descriptor declares them, so the net raises
+  `UnenforcedCallError`. Call the blocking method, through `asyncio.to_thread`
+  in async code.
 - **Enforced entry points** are exactly those in each provider's
   [descriptor](./providers.md#3-intercepted-call-sites), plus their aliases
   (`parse` and `stream`, so `chat.completions.stream()`, `responses.stream()`
@@ -683,7 +705,8 @@ implementing it in another language.
   forced parameters and its token. Everything else on
   a wrapped client —
   `embeddings`, `images`, `audio`, `moderations`, `batches`, file uploads, the
-  `beta.*` namespaces — is **refused**, not silently
+  `beta.*` namespaces (but Mistral's `beta.conversations.start`, a declared call
+  site) — is **refused**, not silently
   sent: any body-bearing request that did not go through enforcement raises
   [`UnenforcedCallError`](./errors.md#unenforcedcallerror) before it leaves the
   process. Build a second, **unwrapped** client for that traffic; there is no

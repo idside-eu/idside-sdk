@@ -91,7 +91,8 @@ If the decision cannot be verified, **the call does not happen** — [fail-close
 Naming the end user is optional. A call that names nobody is proven against the
 API key that made it (`binding="api_key"`); a `user_id` — a person, or a team
 such as `team-marketing` — makes the certificate say whom the call was for. Every
-certificate carries the basis your organization declared for the processing
+certificate carries the basis your organization declared for the processing, or
+`not_established` while it has declared none
 ([Concepts §4](./docs/concepts.md#4-the-policy-what-applies-to-a-call-and-who-decided)).
 
 Applications can also ask their users rather than decide for them: the ID Side
@@ -138,7 +139,7 @@ find everything. See [prompt cleaning](./docs/prompt-cleaning.md).
 | OpenAI | `openai` | `openai` | Chat Completions & Responses APIs; covers OpenAI-compatible providers (Groq, Together, xAI…) |
 | Anthropic | `anthropic` | `@anthropic-ai/sdk` | Messages API; forced parameters go in the request body, the token in a header |
 | Google Gemini | `google-genai` | `@google/genai` | token carried via `config.http_options.headers` |
-| Mistral | `mistralai` | `@mistralai/mistralai` | chat, FIM and agents entry points, streaming included |
+| Mistral | `mistralai` | `@mistralai/mistralai` | chat, FIM, agents and `beta.conversations.start` entry points, streaming included |
 | DeepSeek | `openai` | `openai` | an `openai` client pointed at `api.deepseek.com`; its own descriptor, so certificates record `provider: "deepseek"` |
 
 Adding a standard provider is a JSON descriptor, not code — see
@@ -179,7 +180,7 @@ Pre-release and under active development. What is true today:
   Published on PyPI as `idside` `0.1.0.dev4`.
 - **Node.js SDK** — at parity with Python (including `verifyAct()`), zero
   runtime dependencies, native TypeScript. Published on npm as `@idside/sdk`
-  `0.1.0-dev.4`, under the `next` dist-tag.
+  `0.1.0-dev.4`, under the `latest` and `next` dist-tags.
 
   `scripts/check_publishable.sh` builds each package, installs it outside the
   repository and exercises it, and the

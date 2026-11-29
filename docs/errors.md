@@ -2,7 +2,7 @@
 
 Every error the SDKs raise, when it happens, and what to do about it. The
 Python and Node.js SDKs expose the **same types with the same names** —
-nineteen for enforcement, plus twelve more for [local token
+twenty-one for enforcement, plus twelve more for [local token
 verification](#verification-errors); where behavior differs, it is called out.
 
 **Read this first:** on the enforcement path, no error ever means "call the AI
@@ -182,7 +182,8 @@ Raised when:
 - `act_token` is not a bounded three-part compact token, `token_id` is not an
   ACT identifier, or `expires_at` is not a calendar-valid RFC 3339 date-time;
 - `source` / `legal_basis` are not non-empty printable strings, `binding` is not
-  `ubt` or `user_id`, or `constraints` contains anything except the supported
+  the identity the call was made with (`user_id`, `ubt`, or `api_key` for a call
+  that names nobody), or `constraints` contains anything except the supported
   `tools: "refuse" | "strip"` instruction.
 
 That last case matters: a partially understood answer is treated as no answer.
@@ -251,7 +252,7 @@ The `reason` attribute qualifies the denial when the cloud provides one:
 | `"fraud_suspended"` | the strainer the key belongs to is suspended by fraud detection | contact ID Side support through the dashboard |
 | `"organization_suspended"` | your organization's whole account is stopped | this is billing or compliance, not one strainer — talk to whoever owns the account |
 | `"policy_hold"` | the organization's policy cannot apply to this call, and the strainer blocks the call's provider — [below](#policy_hold--a-call-the-policy-held) | no option in your code lets a held call out: change what the call names, or ask whoever sets the policy. Changing what the call names is a change to your integration, never a fallback in an error handler: catching `policy_hold` to retry the call elsewhere would route around the organization's decision |
-| `None` / `undefined` | a 403 whose reason the SDK does not qualify — today, a secret key without the `authorize` scope (`insufficient_scope`) | honor it, and read the message: the cloud's detail names the missing scope. Mint a key that carries it |
+| `None` / `undefined` | a 403 whose reason the SDK does not qualify — today, a secret key without the `authorize` scope (`insufficient_scope`) | honor it, and read the message: the cloud's detail names the missing scope. Pass the strainer's test or production key: a key that reads the ledger authorizes no call |
 
 Those are the only three qualified reasons, and they are deliberately distinct:
 sending a developer to a fraud review when their organization's account is
@@ -317,7 +318,7 @@ organization's ID Side dashboard.
 
 `certificate_id` is the number of the held call's certificate of refusal: the
 entry the hold leaves in the organization's ledger, never a token, nothing a
-call could carry. Neither SDK reads the field; the cloud ends `detail` with the
+call could carry. Neither SDK reads the field; the cloud's `detail` names the
 same number, so the message carries it, and `GET /v1/verify/{certificate_id}`
 answers `status: "held"` ([spec §5](./spec/act-token.md#5-verification)). It is
 absent when the entry could not be written — the call is held all the same, and
@@ -352,8 +353,10 @@ held all the same.
 not an outage; retrying without changing anything cannot succeed.
 
 Common causes: no key at all (neither the `api_key` / `apiKey` option nor the
-`IDSIDE_API_KEY` environment variable), a revoked key, or a test key used against
-production (or the reverse).
+`IDSIDE_API_KEY` environment variable), a revoked key (one replaced with
+Regenerate stops working at once), or a key from another ID Side cloud (a
+local or staging one). A test key is not refused by the production cloud: it
+gets certificates signed `mode: "test"`.
 
 What to do: check the key against the ID Side dashboard, and check that your
 process actually sees the environment variable it thinks it does.

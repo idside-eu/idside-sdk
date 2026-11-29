@@ -18,14 +18,18 @@ answer.
 
 Under an organization's policy — the main way ID Side is used — nobody is
 asked, and the SDK needs no widget at all: every call is decided by the policy
-and signed with the basis the organization declared. This page is about asking.
-[§11](#11-the-imposed-mode) describes what the widget shows if you embed it on
-a strainer, which applies a policy: a read-only statement, never a question.
+and signed with the basis the organization declared, or `not_established`
+while it has declared none. This page is about asking.
+The dashboard gives a strainer, which applies a policy, no publishable key;
+[§11](#11-the-imposed-mode) describes what the widget shows on one that holds
+a publishable key from before: a read-only statement, never a question.
 
 > **Status.** The widget is implemented and served by the ID Side cloud, at
-> `https://sdk.idside.eu/widget/v1.js`. Everything below is the real interface;
-> create an application and its publishable key in the dashboard
-> (<https://sdk.idside.eu/signup>) before integrating.
+> `https://sdk.idside.eu/widget/v1.js`. Everything below is the real interface.
+> Signing up (<https://sdk.idside.eu/signup>) opens strainers, and asking is
+> not part of it: where your organization has asking enabled,
+> create an application and its publishable key in the dashboard before
+> integrating.
 > See [release status](./README.md#status).
 
 ---
@@ -161,8 +165,8 @@ Three consequences worth knowing:
 and a call on a handle whose widget has already been replaced does nothing
 either — a framework that mounts the next component before cleaning up the last
 one cannot tear down the widget it has just started. `onChange()` subscriptions
-are not part of a handle: they outlive `destroy()` and hear the next `init()`'s
-events, so unsubscribe when the code that subscribed goes away.
+belong to the widget that was running when they were made: `destroy()` and the
+next `init()` end them, so subscribe after `init()`, on every mount.
 
 ### Options
 
@@ -496,10 +500,12 @@ specifically. The GPC specification allows exactly that.
 ## 11. The imposed mode
 
 On a strainer, which applies an organization's policy, the SDK needs no
-widget: nobody is asked, and every call is decided by the policy. If you embed
-the widget there anyway, to show the people concerned what was decided,
-everything above still applies: same tag, same `init()`, same presentations,
-same origin rules. What changes is that it stops asking and starts stating.
+widget: nobody is asked, and every call is decided by the policy. The
+dashboard no longer gives a strainer a publishable key. On one that holds a
+publishable key from before, the widget shows the people concerned what was
+decided, and everything above still applies: same tag, same `init()`, same
+presentations, same origin rules. What changes is that it stops asking and
+starts stating.
 
 Falling silent was half an answer. "There is nothing for you to decide" says
 nothing about *what was decided*, and an organization that decides for its

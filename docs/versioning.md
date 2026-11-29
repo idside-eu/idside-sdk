@@ -17,7 +17,7 @@ This is the part that catches people, so it comes first.
 | | What it is | Who moves it | Can you pin it? |
 | --- | --- | --- | --- |
 | **The package** | `idside` / `@idside/sdk` — the code in your `requirements.txt` or `package.json` | this repository | **yes** |
-| **The protocol** | what the SDK and the ID Side cloud agree on: `/v1/authorize`, the ACT token format, the provider descriptors, the consent catalogue | the ID Side cloud | **no** |
+| **The protocol** | what the SDK and the ID Side cloud agree on: `/v1/authorize`, `/v1/content-policy` and the signed policy it serves, the ACT token format, the provider descriptors, the consent catalogue | the ID Side cloud | **no** |
 
 You pin the package. **You cannot pin the cloud** — there is one, it is shared,
 and it is upgraded without asking you. So "compatibility" here is not one
@@ -47,7 +47,8 @@ already knows how to apply is the SDK working, not the promise broken.
 The SDK reads named fields out of the authorize response and ignores everything
 else. Ten fields are mandatory to it — `decision`, `consent_state`, `source`,
 `legal_basis`, `binding`, `params_forced`, `mode`, `act_token`, `token_id` and
-`expires_at` — and two are optional: `constraints` and `credential_posture`.
+`expires_at` — and three are optional: `constraints`, `credential_posture` and
+`content_policy` (read leniently: a shape the SDK does not know is no answer).
 The mandatory fields are not presence-only: `decision` must be `allow`, `mode`
 must be `test` or `live`, and every value must have the runtime shape the `/v1`
 contract declares. The SDK also closes the value domains it acts on (`binding`
@@ -90,8 +91,8 @@ years from now with whatever SDK they have. So:
   transformations happen afterward and are not added to the hash
   ([spec §3.1](./spec/act-token.md#31-request_hash--canonicalization)). Changing
   it would mean an auditor recomputing the hash from a stored request gets a
-  different answer than the token says — the certificate becomes unfalsifiable in the
-  wrong direction. The cross-language
+  different answer than the token says — the certificate could no longer be
+  checked against the request it describes. The cross-language
   [test vectors](../packages/descriptors/testdata/request-hash-vectors.json) are
   what hold both SDKs and the cloud to it.
 - **Claims may be added, never redefined**, and `alg` stays `ES256` with `typ`

@@ -8,7 +8,7 @@ source-available SDKs.
 
 | Page | What it covers |
 | --- | --- |
-| [Examples](../examples/) | Four programs to clone and run today — a wrapped call in Python, the same on an async client, one that names nobody, and the typed TypeScript one |
+| [Examples](../examples/) | Five programs to clone and run today — a wrapped call in Python, the same on an async client, one that names nobody, the typed TypeScript one, and one that replays prompt cleaning |
 | [Quickstart — Python](./quickstart-python.md) | Install, `consent.wrap()`, your first enforced call, and a runnable offline dry run |
 | [Quickstart — Node.js](./quickstart-node.md) | The same for `@idside/sdk`, including how to run it from a checkout |
 | [Concepts](./concepts.md) | The mental model: consent as infrastructure, the opaque tunnel, **the policy and who decides**, naming the end user (optional), the ACT token, the ledger, GPC, fail-closed |
@@ -51,7 +51,7 @@ SDK refuses to let the code that makes a call set what applies to it,
 [the policy](./concepts.md#4-the-policy-what-applies-to-a-call-and-who-decided),
 which says what every certificate records, and
 [the trust model](./concepts.md#what-the-tunnel-does-not-claim), which is honest
-about what the design does and does not guarantee.
+about what the design does and does not claim.
 
 If you are integrating, go straight to a quickstart, then read
 [errors](./errors.md) before you ship — the fail-closed behavior is a design
@@ -68,7 +68,8 @@ Pre-release, under active development.
 - The Python and Node.js SDKs are implemented and tested — enforcement
   (`consent.wrap()`) and offline certificate verification (`verify_act()` /
   `verifyAct()`). Both are published as pre-releases: `idside` `0.1.0.dev4` on
-  PyPI and `@idside/sdk` `0.1.0-dev.4` on npm, under the `next` dist-tag.
+  PyPI and `@idside/sdk` `0.1.0-dev.4` on npm, under the `latest` and `next`
+  dist-tags.
   Install them with `pip install idside` and `npm install @idside/sdk`: the SDK
   wraps the provider client you already use and does not replace it. Starting
   from nothing, `pip install 'idside[openai]'` or

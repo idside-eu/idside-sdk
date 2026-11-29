@@ -112,7 +112,7 @@ exact semantics. Until then, assume one hop per call in your capacity planning.
 
 ## What data does ID Side see — and not see?
 
-The authorize request is deliberately minimal. It contains at most six fields,
+The authorize request is deliberately minimal. It contains at most seven fields,
 four of them always:
 
 | Sent | Not sent |
@@ -123,6 +123,7 @@ four of them always:
 | `request_hash` (`sha256:…`) | attachments, embeddings, user content of any kind |
 | `credential_postures` — the *labels* of the credentials you provisioned, never their values; an empty list if you passed none | your API keys, ID Side's or the provider's |
 | `call_site` (`"responses.create"`…), when the SDK knows which entry point it is on | which of your users, endpoints or features it came from |
+| `content_policy`, only when the strainer cleans prompts — which policy and engine cleaned the call, the answer to a challenge, and how many values each rule masked, never which ([what the cloud is told](./prompt-cleaning.md#what-the-cloud-is-told)) | the values cleaning masked |
 
 `credential_postures` and `call_site` are there because the cloud has to decide
 per endpoint: two endpoints of the same provider do not accept the same
@@ -355,8 +356,8 @@ what basis.
 
 No — not when an organization decides. A policy applies to every call made with
 its keys, and nobody is asked: the certificate records `source: "default_policy"` and
-the basis the organization declared
-([Concepts §4](./concepts.md#4-the-policy-what-applies-to-a-call-and-who-decided)).
+the basis the organization declared, or `not_established` while it has declared
+none ([Concepts §4](./concepts.md#4-the-policy-what-applies-to-a-call-and-who-decided)).
 The SDK is identical whether anyone is asked or not.
 
 An application can choose to ask its users instead. The
@@ -396,8 +397,9 @@ audit certificate today and an interoperability bet for tomorrow. If providers a
 the [ACT specification](./spec/act-token.md) — its stated goal is to become a
 standard — Type 2 absorbs Type 1 and the provider enforces consent directly.
 
-For Gemini and Mistral, which expose no per-request retention parameter at all,
-Type 2 is the entire enforcement value today. See
+For Anthropic, Gemini and DeepSeek, which expose no per-request retention
+parameter the cloud can force, and for Mistral everywhere but
+`beta.conversations.start`, Type 2 is the entire enforcement value today. See
 [providers](./providers.md#what-actually-gets-forced-in-practice).
 
 ## Does this work with streaming? With async? With my framework?

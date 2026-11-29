@@ -16,7 +16,7 @@ as [Python](./quickstart-python.md): install, wrap, call.
 
 - **Node.js ≥ 22.12** to *use* the SDK — what ships is compiled JavaScript with
   type declarations, and 22.12 is the floor `package.json` declares. Running the
-  TypeScript sources in place (checkout paths **b** and **c** below) needs
+  TypeScript sources in place (checkout path **c** below) needs
   **Node ≥ 23.6** instead, for native type stripping. CI covers both floors: the
   test suite on 24.x, the packed tarball on 22.12.
 - The provider client you already use — `openai`, `@anthropic-ai/sdk`,
@@ -66,7 +66,9 @@ npm install /path/to/idside-sdk/packages/node/idside-sdk-0.1.0-dev.4.tgz
 ```
 
 ```bash
-# b) link the local checkout — npm symlinks it, no build step
+# b) link the local checkout — npm symlinks it; build dist/ first
+cd /path/to/idside-sdk/packages/node && npm run build
+cd /path/to/your-application
 npm install file:/path/to/idside-sdk/packages/node
 ```
 
@@ -82,12 +84,14 @@ every CI run — pack, install into a project outside the repository, import by
 package name, exercise the paths that read the bundled JSON — so a break here
 turns the build red rather than turning up in your app.
 
-**(b) and (c) run the TypeScript sources in place**, which needs Node ≥ 23.6.
-(b) works only because npm *symlinks* a `file:` dependency: Node refuses to
-strip types for files under `node_modules`, so a copied `.ts` tree would fail on
-the first import with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is
-exactly why the package ships `dist/` and never raw sources — and why (a) is
-unaffected.
+**(b) runs the compiled `dist/` of your checkout**, through the symlink npm
+makes for a `file:` dependency: the package's entry point is `dist/index.js`,
+which is not in the repository, so build it first and again after each change.
+**(c) runs the TypeScript sources in place**, which needs Node ≥ 23.6. Node
+refuses to strip types for files under `node_modules`, so a copied `.ts` tree
+would fail on the first import with
+`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is exactly why the package
+ships `dist/` and never raw sources — and why (a) and (b) are unaffected.
 
 ## 3. Configure and call
 
@@ -97,7 +101,9 @@ from one of two places:
 - **the dashboard**, after signing up at
   <https://sdk.idside.eu/signup> — a free plan exists, and
   <https://sdk.idside.eu/pricing> says what it covers: create a strainer (the
-  rules every call made with its keys follows), then copy its test key;
+  rules every call made with its keys follows), then copy its test key. Its
+  production key (`sk_live_…`) is created when you take the strainer to
+  production, and shown once;
 - **the no-account sandbox**, *Test without an account* on
   <https://sdk.idside.eu/sdk> — an `sk_test_` key valid for 24 hours and
   limited to 20 calls, to see a real certificate before you sign up.
@@ -215,7 +221,8 @@ production service does not: its certificates carry the production issuer, and
 ```ts
 import { verifyAct } from "@idside/sdk";
 
-const jwksUrl = `${process.env.IDSIDE_BASE_URL}/.well-known/jwks.json`;
+const baseUrl = process.env.IDSIDE_BASE_URL || "https://sdk.idside.eu";
+const jwksUrl = `${baseUrl}/.well-known/jwks.json`;
 const proof = await verifyAct(token, {
   ...(jwksUrl.startsWith("https://")
     ? { jwksUrl }
@@ -330,8 +337,10 @@ the widget's iframe
 
 ## 4. What just happened
 
-Identical to the Python flow, and byte-compatible with it: hash the request, ask
-`POST /v1/authorize` (identifier + provider + model + hash — never the prompt),
+Identical to the Python flow, and byte-compatible with it: hash the request,
+clean it under the strainer's signed policy when it enables something (hashing
+it again when something was masked), ask `POST /v1/authorize` (identifier + provider + model + hash — never
+the prompt),
 apply the parameters the cloud decided, attach the signed ACT token as
 `X-AI-Consent-Token`, then call the provider. If any step fails, the provider
 call does not happen at all.
@@ -367,7 +376,7 @@ try {
 }
 ```
 
-All nineteen enforcement error types inherit `IDSideError` and set `error.name`
+All twenty-one enforcement error types inherit `IDSideError` and set `error.name`
 to the concrete class name; local token verification adds twelve more. The
 [error catalogue](./errors.md) covers each one — including why a wrapped client
 surfaces `UnenforcedCallError` inside an `APIConnectionError`. How deep an ID
@@ -390,12 +399,14 @@ IDSIDE 4172: authorize call_site=chat.completions.create model=gpt-4o-mini subje
 IDSIDE 4172: enforced call_site=chat.completions.create forced=store routed=false
 ```
 
-Six events: `wrap` (which descriptor matched, how many entry points were
+Nine events: `wrap` (which descriptor matched, how many entry points were
 patched, what the net came to), `authorize` (what the cloud answered and how
 long it took), `authorize_failed`, `enforced` (the call is going out),
-`refused` (a constraint stopped it locally) and `passthrough` (an alias that was
-already enforced upstream). They go to stderr, never to stdout. (Python has a
-seventh, `resume`, for an overloaded helper it patches and this SDK does not.)
+`refused` (a constraint stopped it locally), `passthrough` (an alias that was
+already enforced upstream), and three from [prompt cleaning](./prompt-cleaning.md):
+`cleaned`, `content_blocked` and `content_policy_failed`. They go to stderr,
+never to stdout. (Python has a tenth, `resume`, for an overloaded helper it
+patches and this SDK does not.)
 
 `net=` has three values and they are not two: `true` means the client's
 transport is guarded, `false` means it owns none to guard, and `partial` means a
@@ -447,7 +458,7 @@ project you can clone and run, in TypeScript and with no cast.
 import OpenAI from "openai";
 import { consent } from "@idside/sdk";
 
-// Stands in for idside.eu. The real cloud signs the ACT token.
+// Stands in for the ID Side cloud. The real cloud signs the ACT token.
 const fakeCloud = {
   async authorize({ provider, model, requestHash, callSite, userId, ubt, credentialPostures }) {
     console.log(`[cloud] authorize: provider=${provider} model=${model} callSite=${callSite}`);
@@ -559,7 +570,7 @@ out throws an [`ActVerificationError`](./errors.md#verification-errors) subclass
 resolution *is* the success signal.
 
 Which layer refused each option — the person, their silence, the organization,
-a team or the application — is the `refused_by` claim, read from `claims`:
+a team or the strainer — is the `refused_by` claim, read from `claims`:
 
 ```ts
 const refusedBy = proof.claims.refused_by; // `unknown`; undefined on a token older than the claim
@@ -586,7 +597,8 @@ pseudonym.
 
 `now` matters when auditing: ACT tokens live one hour, so an archived certificate is
 expired against the wall clock —
-`verifyAct(token, { jwks, now: ledgerEntry.issuedAt })` asks "was this certificate
+`verifyAct(token, { jwks, now: Date.parse(entry.occurred_at) / 1000 })`, with
+the call's ledger entry, asks "was this certificate
 valid when the call was made?" instead. It moves **only** the `exp` / `iat` /
 `nbf` window; the signature, `alg`, `typ`, issuer and pinned bindings are checked
 identically, so a generous `now` can never turn a forgery into a valid certificate.
@@ -594,7 +606,7 @@ The declared `expiresAt - issuedAt` interval must also be at most 3600 seconds.
 
 **A test key's certificate verifies: read `proof.mode`.** A call made with an
 `sk_test_` key against the ID Side service — the sandbox key included — is
-signed by the production key and carries `iss: idside.eu`, so it passes
+signed by the production signing key and carries `iss: idside.eu`, so it passes
 `verifyAct()` with the default options. Only `proof.mode` tells it apart:
 `"test"` or `"live"`, the mode of the API key that minted it. Check
 `proof.mode === "live"` before you treat a certificate as production evidence. A token

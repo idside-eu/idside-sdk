@@ -95,7 +95,7 @@ silently enforces nothing.
 | OpenAI | `chat.completions.create`, `responses.create` | same | `parse` on each; `stream` on each, in Python only |
 | Anthropic | `messages.create` | same | `parse`; `stream` in Python only |
 | Gemini | `models.generate_content`, `models.generate_content_stream` | `models.generateContent`, `models.generateContentStream` | — |
-| Mistral | `chat.complete`, `chat.stream`, `fim.complete`, `fim.stream`, `agents.complete`, `agents.stream` | same | — |
+| Mistral | `chat.complete`, `chat.stream`, `fim.complete`, `fim.stream`, `agents.complete`, `agents.stream`, `beta.conversations.start` | same | — |
 | DeepSeek | `chat.completions.create` | same | `parse`; `stream` in Python only |
 
 An **alias** is another method name on the *same* object that reaches the *same*
@@ -267,10 +267,10 @@ every enforced call.
 | --- | --- |
 | `embeddings.create` · `images.*` · `audio.*` · `moderations.create` | body-bearing, not declared anywhere |
 | `batches.create` · `files.create` (uploads) | body-bearing management calls |
-| `beta.*` namespaces | previews, by definition not in a descriptor |
+| `beta.*` namespaces | previews, not in a descriptor — except a call site one declares, Mistral's `beta.conversations.start` |
 | Gemini `chats.create(...).send_message` | the chat session posts on its own |
 | Gemini `client.aio.*` (Python) | the async surface of that same client, declared by no descriptor |
-| Gemini `interactions` · `agents` · `triggers` · `webhooks` · `environments` · `credentials` · `voices` (Node) | the NextGen surfaces: a second API on the same client, each building its own HTTP client, declared by no descriptor |
+| Gemini `interactions` · `agents` · `triggers` · `webhooks` · `environments` · `credentials` · `voices` (all seven in Node; `interactions`, `agents` and `webhooks` in Python) | the NextGen surfaces: a second API on the same client, each building its own HTTP client, declared by no descriptor |
 | anything a provider adds after this release | which is the point |
 
 **And what passes because it is already enforced: the response wrappers.**
@@ -373,9 +373,11 @@ server-side — an agent, a cache, a conversation — are refused even under
 `strip`, since the SDK cannot see whether they hold tools and cannot remove them
 without changing the call. *Not accepted* covers cases
 that resolve identically: the user refused, the user was never asked, or an
-organization policy refused for them. What nobody accepted is refused, so an
-application that hands the model tools with no Preference Center running is
-refused on every call, for every user.
+organization policy refused for them. On an application that asks its users,
+what nobody accepted is refused, so one that hands the model tools with no
+Preference Center running is refused on every call, for every user. On a
+strainer, a tool is refused when the organization's policy refuses
+`agentic_tools`.
 
 This is the only lever that works on every provider, because it does not come
 from any of them: every zero-retention arrangement excludes agentic features
@@ -383,7 +385,8 @@ while the APIs themselves do not block them, and the SDK is the only component
 that sees the outgoing request.
 
 Note what is **not** sent to ID Side to make this work: nothing. The constraint
-follows from the user's consent state alone. You never tell us whether a given
+follows from the consent state alone — the user's answer, or the
+organization's policy. You never tell us whether a given
 call carries tools, and we never ask — the SDK answers that on your machine.
 
 Gemini needs a dedicated adapter class rather than the generic engine:
@@ -407,6 +410,7 @@ streaming.
 | Anthropic | `model`, `messages`, `system`, `stream`, `cache_control`, `container` |
 | Gemini | `model`, `contents`, `config`, `http_options` |
 | Mistral | `model`, `messages`, `prompt`, `agent_id`, `stream`, `http_headers` |
+| DeepSeek | `model`, `messages`, `stream` |
 
 ### What actually gets forced, in practice
 
@@ -456,7 +460,8 @@ A descriptor is a small JSON file validated against
   "param_target": "kwargs",
   "protected_params": ["model", "messages", "stream"],
   "tools_param": ["tools"],
-  "forceable_params": ["background", "prompt_cache_retention", "store"]
+  "forceable_params": ["background", "prompt_cache_retention", "store"],
+  "content": { "structural_keys": ["…"], "attachment_keys": ["…"] }
 }
 ```
 
@@ -481,6 +486,9 @@ A descriptor is a small JSON file validated against
 | `enforcement` | no | `{}` | per consent option, how far this provider lets us honour the answer (`level`: `enforced`, `contractual`, `account`, `absent` — the API does not do the processing at all — or `unsupported`; for an `enforced` one the parameters with their `when` / `value` / `models.only` or `models.except`; for a `contractual` one, `protective`: whether the terms rule the processing out or allow it). Read by the cloud and by the privacy matrix; in an SDK only by the consent helpers (`decidable_options()` / `disclosures()`, which read `level`, `protective` and `routable`), never on the enforcement path |
 | `credential_routing` | no | — | how a developer provisions one credential per privacy posture; its **presence** is what lets an SDK accept `credentials=` (§6) |
 | `notes` | no | — | human-readable quirks; SDKs must not interpret it |
+| `content` | yes | — | what prompt cleaning reads on this provider: the keys it never scans or changes, and the attachments it leaves alone ([prompt cleaning](./prompt-cleaning.md#what-is-read)) |
+| `call_sites[].resuming_params` | no | `[]` | arguments that make a call resume a stored response rather than send a new one (see §3.1) |
+| `call_sites[].note`, `forceable_params_note`, `enforcement_verified_at` | no | — | human-readable context and the date the enforcement was last checked; SDKs must not interpret them |
 
 A call site's `id` is the **dotted Python path**, and it is what travels to the
 cloud. It is fixed in the Python spelling on purpose: the Node client may name

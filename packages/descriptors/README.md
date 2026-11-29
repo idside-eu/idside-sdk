@@ -83,8 +83,6 @@ copy it over.
    the sites by a test.
 3. Copy the file into each SDK's bundled descriptor directory (for Python:
    `packages/python/src/idside/providers/`).
-4. Run the SDK test suites; the synchronization and schema tests must pass.
-
 4. Declare `tools_param` — the path to the argument carrying agentic tool
    definitions (`["tools"]`, or `["config", "tools"]` for google-genai). The SDK
    reads it to honour a `tools` constraint from the cloud: refusing the call, or
@@ -168,6 +166,8 @@ copy it over.
    both do the processing asks the user a question neither can answer. The
    schema refuses `routable` on any level but `account`.
 
+8. Run the SDK test suites; the synchronization and schema tests must pass.
+
 If the provider's client accepts per-request headers through a kwarg other
 than `extra_headers`, declare it as `headers_kwarg` (the native `mistralai`
 client uses `http_headers`). Providers whose API does not fit the declarative
@@ -179,8 +179,7 @@ accepts no free-form kwargs, so its adapter nests the ACT token in
 ## Versioning
 
 Each descriptor carries a `descriptor_version` (currently `"2"`), the version
-of the descriptor *format*. SDKs report it to the cloud so the cloud knows what
-each SDK understands. Any breaking change to the schema bumps the version;
+of the descriptor *format*. Any breaking change to the schema bumps the version;
 additive optional fields do not.
 
 `"2"` turned `call_sites` from bare paths into objects and replaced each
@@ -252,7 +251,7 @@ contract: what it means for a certificate to *verify*.
 An auditor who checks a token with the Node SDK and a customer who checks the
 same token with the Python one must reach the same verdict — otherwise the verdict
 is not evidence, it is an opinion that depends on which library you installed. So
-each of the 22 cases carries a token and the expected outcome: either `valid` or
+each of the 23 cases carries a token and the expected outcome: either `valid` or
 the **name of the error class** the SDK must raise. The Python and Node error
 hierarchies use identical names on purpose, which makes a taxonomy divergence a
 test failure rather than a surprise during someone's incident review.
@@ -272,7 +271,7 @@ pinning something other than what it claims to.
 Verification is pinned to a fixed `now`, so the expiry and not-yet-valid cases
 stay deterministic forever. The file is the artefact of record: edit it by hand,
 never regenerate it (regeneration would mint a new ephemeral key and change all
-22 tokens for no gain). Only the **public** key is in the file: the key that
+23 tokens for no gain). Only the **public** key is in the file: the key that
 produced these tokens was generated to write it and destroyed, and both SDKs
 assert that no private material ever appears there.
 

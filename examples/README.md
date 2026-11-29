@@ -1,6 +1,6 @@
 # Examples
 
-Four programs, in the two languages the SDK ships, that you can run right now:
+Five programs, in the two languages the SDK ships, that you can run right now:
 clone, one setup command, watch a consent-enforced AI call happen and read what
 actually left the process.
 
@@ -24,13 +24,13 @@ deciding blocking-versus-async from the shape of the client you wrapped, and the
 transport guard that refuses any body-bearing request that did not go through
 enforcement. None of that is simulated.
 
-**Two things are stand-ins, and the examples say which, out loud, in their own
-output.**
+**Two things are stand-ins, and each example's opening comment says which
+(the replay of prompt cleaning has none).**
 
 - **The ID Side cloud.** These examples run without an account, and no ACT
   token can be signed outside the cloud — the
-  signing keys live only there, never in this repository. Each example
-  injects a `consentClient` / `consent_client=` that returns a decision of the
+  signing keys live only there, never in this repository. Each example that
+  makes a call injects a `consentClient` / `consent_client=` that returns a decision of the
   right shape with an unsigned placeholder token. That injection point is the
   same one the test suites use.
 - **The provider's endpoint.** `api.openai.com` is replaced by a stub
@@ -267,7 +267,9 @@ whatever language they like, and check it against the certificate.
 
 ## Going live
 
-Two lines per example, once you have an ID Side account and a provider key:
+Two lines in `wrapped_call.py`, once you have an ID Side account and a provider
+key (the same change in the others: drop the stub transport and the injected
+consent client):
 
 ```diff
 -        OpenAI(
@@ -279,7 +281,7 @@ Two lines per example, once you have an ID Side account and a provider key:
 +                                     # and IDSIDE_API_KEY for the cloud
 ```
 
-Everything else in the file — the call, the identity, the error handling — is
+Everything else in the file — the call, the identity — is
 already what you would ship. The environment variables are in
 [`.env.example`](./.env.example); the [Python](../docs/quickstart-python.md) and
 [Node](../docs/quickstart-node.md) quickstarts cover the rest, including the
@@ -288,7 +290,7 @@ errors worth catching and how to read the journal.
 ## Keeping these honest
 
 An example nothing runs rots exactly like the documentation around it, so CI
-runs all four on every pull request and diffs their output against the
+runs all five on every pull request and diffs their output against the
 `console` blocks above, character for character —
 `scripts/check_docs_examples.sh`, the same script that does it for the
 quickstarts. A new example is a file, a `console` block here, and one line in

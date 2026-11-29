@@ -41,10 +41,10 @@ answer — the AI call **does not happen**. The SDK never guesses a decision.
 
 | Provider | Client library | Wrapped call sites | Token carried via |
 | -------- | -------------- | ------------------ | ----------------- |
-| OpenAI | `openai` | `chat.completions.create`, `responses.create` (+ `parse`) | `extra_headers` |
+| OpenAI | `openai` | `chat.completions.create`, `responses.create` (+ `parse`, `stream`) | `extra_headers` |
 | Anthropic | `anthropic` | `messages.create` (+ `parse`, `stream`) | `extra_headers` |
 | Google Gemini | `google-genai` | `models.generate_content(_stream)` | `config.http_options.headers` |
-| Mistral | `mistralai` | `chat/fim/agents` `complete` & `stream` | `http_headers` |
+| Mistral | `mistralai` | `chat/fim/agents` `complete` & `stream`, `beta.conversations.start` | `http_headers` |
 | DeepSeek | `openai` (base URL `api.deepseek.com`) | `chat.completions.create` (+ `parse`, `stream`) | `extra_headers` |
 
 OpenAI-compatible providers (Groq, Together, xAI…) work through the `openai`
@@ -58,7 +58,7 @@ recursively, and so do `with_raw_response.*` and `with_streaming_response.*` on
 a declared call site: those wrappers are built on first access, after the patch,
 so they wrap the enforced method rather than bypassing it. Everything *else* on
 a wrapped client — `embeddings`, `images`, `audio`, `moderations`, `batches`,
-file uploads, `beta.*` — is **refused rather than sent**: a guard on the client's
+file uploads, `beta.*` (but Mistral's declared `beta.conversations.start`) — is **refused rather than sent**: a guard on the client's
 `httpx` transport raises `UnenforcedCallError` for any body-bearing request that
 did not go through enforcement, while `GET`/`HEAD`/`OPTIONS`/`DELETE` (the
 management surface) pass through. Use a second, **unwrapped** client for that
@@ -159,8 +159,9 @@ No provider lets you switch training off per request: the privacy posture lives
 on the **credential** (a *project* at OpenAI and Gemini, a *workspace* at
 Anthropic, an *organisation* at Mistral). One key therefore means one posture for
 every user of your app at once. Provision one credential per posture and the SDK
-sends each call on the one that user's answer requires — the only route by which
-a training opt-out can be honoured per person.
+sends each call on the one the policy that applies to it requires — the
+organization's, or the person's answer where the application asks — the only
+route by which a training opt-out can be honoured per call.
 
 ```python
 client = consent.wrap(
@@ -279,7 +280,7 @@ wall clock. `now=` is the verification time, as an epoch in seconds — set it t
 ask *"was this certificate valid when the call was made?"*:
 
 ```python
-proof = verify_act(token, jwks=jwks, now=ledger_entry["issued_at"])
+proof = verify_act(token, jwks=jwks, now=called_at)  # a ledger entry's occurred_at, as epoch seconds
 ```
 
 It moves **only** the time window. The signature, `alg`, `typ`, the issuer and

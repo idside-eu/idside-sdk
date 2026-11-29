@@ -19,8 +19,8 @@
 ## 1. Purpose
 
 The ACT token is a **cryptographic certificate** attached to every AI API call,
-attesting that the policy or the consent preferences that govern the call were
-verified **before** sending.
+recording that the policy or the consent preferences that govern the call were
+checked **before** sending.
 It is designed to be independently verifiable (audit, data protection authority,
 DSR response).
 
@@ -46,7 +46,7 @@ JOSE header: `{ "alg": "ES256", "typ": "act+jwt", "kid": "act-2026q3" }`.
 | ----- | ---- | ----------- |
 | `iss` | string | Issuer — `idside.eu` on the production service, whatever the mode of the key (`test.idside.eu` on a deployment of the cloud that is not the production service). A test key is told apart by `mode`, not by `iss` |
 | `sub` | string | The subject of the certificate, pseudonymized and scoped per app: the person the call named, or — on a call that named nobody — the API key it was made with. `binding` says which. Never a raw identifier |
-| `app_id` | string | The application the call was authorized for |
+| `app_id` | string | The strainer — or the application that asks its users — the call was authorized for |
 | `iat` | number | Issued-at (epoch) |
 | `exp` | number | Expiry; the validity interval `exp - iat` is at most 3600 seconds |
 | `jti` | string | Unique token id. Also the public `token_id` used by §5 |
@@ -99,8 +99,8 @@ renamed or redefined ([`versioning.md`](../versioning.md) §1.2).
 
 ### `mode: "test" | "live"`
 
-The mode of the **API key** that minted the certificate, not of the application. That
-distinction is the whole point: an application moving to production must not
+The mode of the **API key** that minted the certificate, not of the strainer. That
+distinction is the whole point: a strainer moving to production must not
 retroactively relabel the certificates its test key collected during a rehearsal, and
 a key does not change mode.
 
@@ -180,7 +180,7 @@ the token of a call that went out.
 | `provider_not_allowed` | the organization allowed a list of providers, and this call's provider was not on it. No longer produced since the list was removed; a certificate issued before may carry it |
 | `option_not_enforced` | the policy refuses `option`, and nothing applies that refusal to this call: the provider has no parameter for it, only its terms answer it and they leave the processing possible, it rests on an account setting no current declaration covers, only a credential the application has not labelled could carry it, or the endpoint or model is one the provider's descriptor does not cover |
 | `basis_not_established` | the call is signed `legal_basis: "not_established"`: the organization has declared no basis. It never holds a call on its own |
-| `content_engine_unverified` | the call declared a prompt cleaning that could not be verified ([prompt cleaning](../prompt-cleaning.md#what-the-cloud-is-told)): the challenge is missing, was not issued for this application, or was answered wrongly; it was answered rightly more than an hour after it expired; or the policy digest is none of this application's. Never a challenge answered rightly within the hour after it expired: that call is `outdated`, with no deviation |
+| `content_engine_unverified` | the call declared a prompt cleaning that could not be verified ([prompt cleaning](../prompt-cleaning.md#what-the-cloud-is-told)): the challenge is missing, was not issued for this strainer, or was answered wrongly; it was answered rightly more than an hour after it expired; or the policy digest is none of this strainer's. Never a challenge answered rightly within the hour after it expired: that call is `outdated`, with no deviation |
 
 `option` names an option of the catalogue and appears only on
 `option_not_enforced`. Like `refused_by`, the claim names kinds and options,
@@ -200,14 +200,15 @@ redefined ([`versioning.md`](../versioning.md) §1.2); a kind added later is a
 new value, so read them as opaque. Both SDKs keep this claim in `claims` without
 examining it.
 
-### `content_policy` — the prompt cleaning declared (subject to change)
+<a id="content_policy--the-prompt-cleaning-declared-subject-to-change"></a>
 
-> **Not final.** This claim is specified ahead of its release, and its name,
-> shape and meaning may still change until a release of both SDKs carries it.
-> A verifier written today should keep it in `claims` without examining it,
-> as it does any claim it does not name.
+### `content_policy` — the prompt cleaning declared
 
-When the application cleans prompts ([prompt cleaning](../prompt-cleaning.md))
+Signed since `0.1.0.dev4`, so never renamed or redefined
+([`versioning.md`](../versioning.md) §1.2). Both SDKs keep it in `claims`
+without examining it.
+
+When the strainer cleans prompts ([prompt cleaning](../prompt-cleaning.md))
 and the SDK that requested the token declared what it applied, the token may
 carry:
 
@@ -234,7 +235,7 @@ that left and the policy with that digest can replay the cleaning
 request](../prompt-cleaning.md#replaying-a-request)) — a request the SDK
 cleaned is a fixed point of that policy.
 
-The claim is absent when the application cleans nothing, and on every call made
+The claim is absent when the strainer cleans nothing, and on every call made
 by an SDK that does not declare cleaning: its absence says nothing either way.
 It never carries a count, a rule that matched, or a value.
 
@@ -272,7 +273,9 @@ none was established *here*, for this call.
 
 It is stamped on the `app_default` branch — the one defined by the person
 having done nothing, where every option resolves to a refusal. No widget answer, no linked
-account, not even a GPC signal. Before this value existed, that branch was
+account, not even a GPC signal. Under an organization's policy it is also
+stamped on every call while the organization has declared no basis
+(`source: "default_policy"`, with the `basis_not_established` deviation). Before this value existed, that branch was
 stamped `consent`, which asserted in a signed certificate that someone had agreed
 when nobody had. Under GDPR, consent requires a positive act; there was none.
 
@@ -297,7 +300,7 @@ the way ECMAScript renders them.
 
 The hashed object is the caller's provider payload at the authorization
 boundary, after removing the identity parameter (`user_id` / `ubt`) and the
-per-request transport headers — and, when the application cleans prompts, after
+per-request transport headers — and, when the strainer cleans prompts, after
 cleaning: the hash is of the payload that leaves, masked values replaced by
 their placeholders ([prompt cleaning](../prompt-cleaning.md)). The function is
 the same; without cleaning the object is unchanged. The SDK computes it **before** applying the

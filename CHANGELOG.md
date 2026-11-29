@@ -29,6 +29,24 @@ version number promises — and what it deliberately does not — is
   `certificate_id` arrived this way.
 - The `QuotaExceededError` example shows the cloud's current message, and
   Concepts no longer says a call with no basis declared may be held.
+- **A new strainer blocks no provider.** Each provider's switch starts off: a
+  call its policy cannot fully apply goes out, with the deviation signed in its
+  certificate; switched on, it is held (`policy_hold`). A strainer created
+  before keeps its setting. Neither SDK changes
+  ([Concepts §4](./docs/concepts.md#blocking-a-provider--when-the-policy-cannot-apply)).
+- What an organization creates on the dashboard is called a strainer
+  throughout, with its two keys: a test key it can copy at any time, and a
+  production key shown once.
+- Prompt cleaning is documented as shipped in `0.1.0.dev4`, and the
+  `content_policy` claim of the spec as signed, no longer subject to change.
+  The quickstarts say that the request hash is of the cleaned request, list
+  the journal's three cleaning events, and audit an old call with `now=` set
+  from the ledger entry's `occurred_at`.
+- Corrected: `onChange()` subscriptions end with `destroy()` and the next
+  `init()`; the dashboard gives a strainer no publishable key; the Node
+  quickstart's linked checkout runs the built `dist/`; Mistral's
+  `beta.conversations.start` is listed among the enforced call sites; a test
+  key is not refused by the production cloud.
 
 ## [0.1.0.dev4] — 2026-11-26
 

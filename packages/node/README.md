@@ -96,7 +96,7 @@ options object next to it is a closed list per library:
 
 | Accepted | Refused with `UnenforceableOptionError` |
 | --- | --- |
-| `timeout`, `maxRetries`, `signal`, `idempotencyKey` (openai, anthropic) | `body`, `fetchOptions`, `path`, `query`, `method`, `defaultBaseURL`, `stream`, `__*`, `middleware`, `fallbackState` |
+| `timeout`, `maxRetries`, `signal`, `idempotencyKey` (openai, anthropic) | `body`, `fetchOptions`, `path`, `query`, `method`, `defaultBaseURL`, `stream`, `__*` (but the library's own helper metadata, read key by key), `middleware`, `fallbackState` |
 | `timeoutMs`, `retries`, `retryCodes`, `signal` (mistral) | `serverURL`, `fetchOptions` and every `RequestInit` key (`dispatcher`, `redirect`, `keepalive`, …) |
 | `config.httpOptions.timeout` / `retryOptions`, `config.abortSignal` (gemini) | `config.httpOptions.extraBody` / `baseUrl` / `apiVersion` / `baseUrlResourceScope` |
 | any header that does not choose a credential (`X-Request-Id`, `anthropic-beta`, …) | `Authorization`, `X-Api-Key`, `OpenAI-Project`, `x-goog-api-key`, … and `X-AI-Consent-Token` itself, in any case, even set to `null` |
@@ -129,8 +129,9 @@ No provider lets you switch training off per request: the privacy posture lives
 on the **credential** (a *project* at OpenAI and Gemini, a *workspace* at
 Anthropic, an *organisation* at Mistral). One key therefore means one posture for
 every user of your app at once. Provision one credential per posture and the SDK
-sends each call on the one that user's answer requires — the only route by which
-a training opt-out can be honoured per person.
+sends each call on the one the policy that applies to it requires — the
+organization's, or the person's answer where the application asks — the only
+route by which a training opt-out can be honoured per call.
 
 ```ts
 const client = consent.wrap(new OpenAI(), {
@@ -292,7 +293,8 @@ custom adapter with `registerAdapter()`.
   `messages.create`), together with their declared aliases (`parse`) and any
   convenience method that routes through them (in-place patching). Everything
   else on the same client — `embeddings`, `images`, `audio`, `moderations`,
-  `batches`, file uploads, the `beta.*` namespace, a helper posting straight to
+  `batches`, file uploads, the `beta.*` namespace (but Mistral's declared
+  `beta.conversations.start`), a helper posting straight to
   the transport — is **refused rather than sent**: a guard on the client's
   `fetch` throws `UnenforcedCallError` for any body-bearing request that did not
   go through enforcement (`GET`/`HEAD`/`OPTIONS`/`DELETE` pass). `openai-node`

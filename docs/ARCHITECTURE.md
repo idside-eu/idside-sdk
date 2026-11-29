@@ -84,13 +84,14 @@ Circuit A — preference collection (frontend → ID Side)
 
 Circuit B — AI call (developer backend → SDK → provider)
   [Dev backend] ──consent.wrap(provider)──▶ [SDK]
-     1. compute request_hash from the caller payload (before enforcement)
+     1. compute request_hash from the caller payload (before enforcement;
+        of the cleaned payload when the strainer's policy masked something)
         POST sdk.idside.eu/v1/authorize
           → { [user_id or ubt], provider, model, request_hash,
-              call_site, credential_postures }
+              call_site, credential_postures, [content_policy] }
           ← { decision, consent_state, source, legal_basis, binding,
               params_forced, mode, act_token, token_id, expires_at,
-              [constraints], [credential_posture] }
+              [constraints], [credential_posture], [content_policy] }
      2. apply the params the cloud decided (store=false…)   [Type 1]
      3. attach the signed ACT token, X-AI-Consent-Token header   [Type 2]
      4. the cloud has already appended the hash-chained ledger entry
@@ -117,7 +118,9 @@ the supported constraint values, a bounded
 compact-JWS-shaped token, an ACT token identifier and a calendar-valid RFC 3339
 expiry. Required strings must be non-empty and printable. `constraints` may be
 absent and then means no local restriction; `credential_posture` may be absent
-or null and then means the client as constructed is suitable. Any missing or
+or null and then means the client as constructed is suitable; `content_policy`
+is read leniently, a shape the SDK does not know being read as no answer
+([prompt cleaning](./prompt-cleaning.md#what-the-cloud-is-told)). Any missing or
 malformed value is treated as no answer at all (`ConsentUnreachableError`),
 before a provider call can start. `source` and `legal_basis` remain opaque
 metadata: the SDK validates their string shape but never branches on their
@@ -173,8 +176,8 @@ licence.
 | Python SDK (`consent.wrap()`)       | Multi-tenant Consent DB |
 | Node.js SDK                         | ACT signing infrastructure (ECDSA keys) |
 | Provider adapters + JSON descriptors | Immutable hash-chained ledger |
-| The enforcement guard (`UnenforcedCallError`) | Dashboard (Starter + Governance) |
-| Token **verification** (`verify_act()`) | Policy Engine (Enterprise) |
+| The enforcement guard (`UnenforcedCallError`) | Dashboard |
+| Token **verification** (`verify_act()`) | Policy Engine |
 | Contributor plugin interface        | Preference Center widget + GPC detection |
 | | Fraud Detection Engine |
 | | Automated DSR Handler |
@@ -317,14 +320,16 @@ over client-level headers).
 
 ## 6. Security (summary)
 
-- **UBT (User Binding Token)**: a signed JWT binding `user_id`, `app_id`,
-  `session_id`, `consent_state_hash`, issued to the frontend by the ID Side
+- **UBT (User Binding Token)**: a signed JWT binding the person's pseudonym
+  (`sub`), `app_id`, a session (`sid`) and the consent-state hash (`csh`),
+  issued to the frontend by the ID Side
   widget. The backend passes it to the SDK (`ubt="eyJ..."`) *instead of* a
   `user_id`; the SDK forwards it **opaque** (it never decodes or validates it)
   and the cloud verifies signature and app binding. This closes the spoofing
   gap where a developer collects consent for one user and calls the SDK with
   another. Every authorize response and ACT token records which identity form
-  was used (`binding: "ubt" | "user_id"`), so an auditor can weigh the certificate.
+  was used (`binding: "ubt" | "user_id" | "api_key"`, the last for a call
+  that names nobody), so an auditor can weigh the certificate.
 - **Anti-replay**: `request_hash` + `nonce` + 1h TTL; one token = one request.
 - **Fail-closed**: cloud unreachable ⇒ no AI call.
 - **Fraud Detection** (cloud): per-`app_id` anomaly analysis.

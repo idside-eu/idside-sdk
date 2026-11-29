@@ -224,17 +224,19 @@ provider, the call is held; otherwise it goes through, with the deviation
 signed in its certificate.** A basis nobody declared never holds a call on its
 own: the call goes out signed `legal_basis: "not_established"`, with the
 `basis_not_established` deviation in its certificate. Each strainer has one switch per
-provider, "Block the provider when it is not compliant":
+provider, off on a new strainer, that blocks the provider when it cannot apply
+the policy. A call with no deviation is never held:
 
-- **Block**: `/v1/authorize` answers 403 and the SDK raises
-  [`ConsentDeniedError`](./errors.md#policy_hold--a-call-the-policy-held) with
-  `reason == "policy_hold"`, before the provider is called. A new strainer
-  blocks every provider until the organization lets one through; one that
-  existed before the switches kept, on each provider, the behaviour it had.
-- **Let through**: the call goes out, and its certificate carries a
+- **Let through** (switch off, the default): the call goes out, and its
+  certificate carries a
   [`deviations`](./spec/act-token.md#deviations--what-the-policy-could-not-apply)
   claim naming what did not apply; the organization sees the call in
-  Monitoring.
+  Monitoring. A new strainer lets every provider through until the
+  organization switches one on; one created before this default kept, on
+  each provider, the setting it had.
+- **Block** (switch on): `/v1/authorize` answers 403 and the SDK raises
+  [`ConsentDeniedError`](./errors.md#policy_hold--a-call-the-policy-held) with
+  `reason == "policy_hold"`, before the provider is called.
 
 The switch of the call's provider decides for every deviation of that call
 but one: a basis nobody declared is recorded and never holds the call by
