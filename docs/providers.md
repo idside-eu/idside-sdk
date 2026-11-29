@@ -310,8 +310,9 @@ If a refused endpoint really does carry inference, that is a missing call site,
 not a missing flag: [open an issue](https://github.com/idside-eu/idside-sdk/issues)
 and it becomes a descriptor change.
 
-<a id="sessions-refused-not-wrapped"></a>
-**Sessions: refused, not wrapped.** Some routes do not send an HTTP request at
+#### Sessions: refused, not wrapped
+
+Some routes do not send an HTTP request at
 all. They open a WebSocket session with the library's own WebSocket stack,
 reading the client's base URL and key, and the net on the HTTP transport never
 sees them. A session is many messages over one connection, in both directions,
