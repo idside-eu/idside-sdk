@@ -14,6 +14,14 @@ version number promises — and what it deliberately does not — is
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.0.dev5] — 2026-11-30
+
+**Upgrade if a wrapped client opens WebSocket sessions**, or to show the person
+who wrote a prompt why it was not sent. Read "Breaking" first: Node needs
+`openai` 7.46.0 or later.
+
 ### Breaking
 
 - **Node: `openai` 7.46.0 or later.** `wrap()` raises `UnsupportedProviderError`
@@ -1092,6 +1100,8 @@ to discover them:
 
 ## Release history
 
+- `0.1.0.dev5` / `0.1.0-dev.5` — 2026-11-30, WebSocket sessions refused on a
+  consent-enforced client, and a sentence to show the person who wrote a prompt.
 - `0.1.0.dev4` / `0.1.0-dev.4` — 2026-11-26, prompt cleaning on every enforced
   call, under the organization's signed policy.
 - `0.1.0.dev3` / `0.1.0-dev.3` — 2026-11-14, naming the end user is optional:
