@@ -1,0 +1,74 @@
+name: Latest provider libraries
+
+# Weekly, and on demand: replays the WebSocket session tests and their
+# tripwires against the newest release of every provider library. A release
+# that adds a session route the SDK does not close, or changes what a closure
+# relies on (openai's handshake hook and its `instanceof AzureOpenAI` check,
+# google-genai's WebSocket address method, mistralai's cached sessions), turns
+# this red before a user installs it. Not part of a release: publish.yml calls
+# ci.yml, never this file.
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"  # Monday 04:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python, newest provider libraries
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/python
+    env:
+      UV_PYTHON: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install Python
+        run: uv python install 3.13
+
+      - name: Sync dependencies
+        run: uv sync --all-extras
+
+      - name: Upgrade the provider libraries to their newest release
+        run: uv pip install --upgrade openai google-genai mistralai anthropic websockets
+
+      - name: Installed versions
+        run: uv pip list | grep -iE '^(openai|google-genai|mistralai|anthropic|websockets) '
+
+      # `--no-sync`: a sync would put the locked versions back.
+      - name: Session routes and their tripwires
+        run: uv run --no-sync pytest tests/test_socket_routes.py -p no:cacheprovider
+
+  node:
+    name: Node, newest provider libraries
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/node
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Upgrade the provider libraries to their newest release
+        run: npm install --no-save openai@latest @google/genai@latest @mistralai/mistralai@latest @anthropic-ai/sdk@latest ws@latest
+
+      - name: Installed versions
+        run: npm ls openai @google/genai @mistralai/mistralai @anthropic-ai/sdk ws
+
+      - name: Session routes and their tripwires
+        run: node --test test/socketRoutes.test.ts
