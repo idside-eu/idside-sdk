@@ -38,7 +38,7 @@ deployment keeps working unchanged. What follows describes the *how*.
 
 | Provider | Python client | Node client | Auto-detected by |
 | --- | --- | --- | --- |
-| OpenAI | `openai` | `openai` | module `openai` / constructor `OpenAI`, `AzureOpenAI` |
+| OpenAI | `openai` | `openai` (7.46.0 or later) | module `openai` / constructor `OpenAI`, `AzureOpenAI` |
 | Anthropic | `anthropic` | `@anthropic-ai/sdk` | module `anthropic` / constructor `Anthropic`, `AnthropicBedrock`, `AnthropicVertex` |
 | Google Gemini | `google-genai` | `@google/genai` | module `google.genai` / constructor `GoogleGenAI` |
 | Mistral | `mistralai` | `@mistralai/mistralai` | module `mistralai` / constructor `Mistral` |
@@ -270,7 +270,8 @@ every enforced call.
 | `beta.*` namespaces | previews, not in a descriptor — except a call site one declares, Mistral's `beta.conversations.start` |
 | Gemini `chats.create(...).send_message` | the chat session posts on its own |
 | Gemini `client.aio.*` (Python) | the async surface of that same client, declared by no descriptor |
-| Gemini `interactions` · `agents` · `triggers` · `webhooks` · `environments` · `credentials` · `voices` (all seven in Node; `interactions`, `agents` and `webhooks` in Python) | the NextGen surfaces: a second API on the same client, each building its own HTTP client, declared by no descriptor |
+| Gemini `interactions` · `agents` · `triggers` · `webhooks` · `environments` · `credentials` · `voices` · `decisions` (all eight in Node; `interactions`, `agents` and `webhooks` in Python) | the NextGen surfaces: a second API on the same client, each building its own HTTP client, declared by no descriptor |
+| WebSocket sessions — `openai` Realtime, Responses, Live and translation connections; Gemini Live and Live music; Mistral realtime transcription and speech | a session has no single request to prove ([below](#sessions-refused-not-wrapped)) |
 | anything a provider adds after this release | which is the point |
 
 **And what passes because it is already enforced: the response wrappers.**
@@ -308,6 +309,51 @@ opaque tunnel defeated through the back door.
 If a refused endpoint really does carry inference, that is a missing call site,
 not a missing flag: [open an issue](https://github.com/idside-eu/idside-sdk/issues)
 and it becomes a descriptor change.
+
+<a id="sessions-refused-not-wrapped"></a>
+**Sessions: refused, not wrapped.** Some routes do not send an HTTP request at
+all. They open a WebSocket session with the library's own WebSocket stack,
+reading the client's base URL and key, and the net on the HTTP transport never
+sees them. A session is many messages over one connection, in both directions,
+for as long as it stays open: there is no single request whose hash ID Side
+could authorize and a certificate could name, and one ACT token is good for one
+request. So a session has no call site, and on a wrapped client it is not
+opened at all: the attempt raises
+[`UnenforcedCallError`](./errors.md#unenforcedcallerror) before anything is
+dialled. Open sessions on a second, unwrapped client, like the other traffic
+above.
+
+| Library | Refused on a wrapped client |
+| --- | --- |
+| `openai` (Python) | `realtime.connect()`, `realtime.translations.connect()`, `beta.realtime.connect()`, `responses.connect()`, `beta.responses.connect()`, `live.connect()`, `live.forks.connect()`, `live.sideband.connect()`, sync and async, on derived clients too |
+| `openai` (Node) | the classes a client is handed to: `OpenAIRealtimeWS`, `OpenAIRealtimeWebSocket` (GA and beta), `OpenAIRealtimeTranslationWS`, `ResponsesWS` (and its beta), `LiveWS`, `ForksWS`, `SidebandWS` |
+| `google-genai` / `@google/genai` | `aio.live.connect()` and `aio.live.music.connect()` (Python), `live.connect()` and `live.music.connect()` (Node), and since 3.6 `interactions.connect()` (Python `aio.interactions.connect()`; Node over WebSocket and over WebRTC, whose offer would otherwise leave on the raw `fetch`) |
+| `mistralai` (Python) | `audio.realtime` and `audio.realtime_speech` |
+
+Each route is closed where its library reads it, on the wrapped instance only:
+a client nobody wrapped, of the same class and in the same process, keeps every
+route. A route the SDK cannot close on a given library version makes `wrap()`
+raise `UnsupportedProviderError` instead of wrapping with a door open. In Node
+that is any `openai` older than 7.46.0, read from the client itself: before that
+release the Realtime classes read nothing the SDK can close.
+
+In Node, `AzureOpenAI` needs one more step. The `openai` library tells an Azure
+client apart with `instanceof AzureOpenAI`, in its realtime classes and nowhere
+on the HTTP path, and its Azure branch for the native `WebSocket` reads nothing
+the SDK can close. So a wrapped `AzureOpenAI` gets, on that instance only, a
+prototype that carries every `AzureOpenAI` method but is not
+`AzureOpenAI.prototype`: its HTTP calls are unchanged, the realtime classes take
+the branch the SDK closes, and **`wrapped instanceof AzureOpenAI` is `false`**
+(`instanceof OpenAI` stays `true`, and `constructor` is still `AzureOpenAI`). A
+subclass of `AzureOpenAI` is refused rather than guessed at. `@mistralai/mistralai`
+puts no session on the client (its realtime classes are built from options, not
+from a client), and `anthropic` opens none.
+
+WebRTC sessions a browser opens are out of reach by construction: the browser
+talks to the provider directly with an ephemeral credential, and no call of the
+server-side client is involved. Minting that credential (`realtime.client_secrets`,
+`realtime.calls`) is a body-bearing request, so a wrapped client refuses it like
+any other.
 
 **Where the net cannot be installed, and how you find out.** The SDK finds the
 transport by walking the client's own data attributes — never evaluating a

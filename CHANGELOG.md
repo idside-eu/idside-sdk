@@ -14,6 +14,41 @@ version number promises — and what it deliberately does not — is
 
 ## [Unreleased]
 
+### Breaking
+
+- **Node: `openai` 7.46.0 or later.** `wrap()` raises `UnsupportedProviderError`
+  on a client of an older `openai`, or one whose release it cannot read: before
+  7.46.0 the Realtime WebSocket classes read nothing on the client that HTTP
+  does not read too, so the SDK cannot close them on the instance (see Security
+  below). Write: `npm install openai@^7.46.0`.
+
+### Security
+
+- **A wrapped client no longer opens WebSocket sessions.** Up to and including
+  `0.1.0.dev4`, a session opened from a consent-enforced client left with the
+  prompt and the provider key, no authorization, no ACT token and no error:
+  `openai`'s `realtime`, `beta.realtime`, `responses`, `beta.responses`,
+  `live` and translation connections (Python `*.connect()`, Node
+  `OpenAIRealtimeWS`, `OpenAIRealtimeWebSocket`, `ResponsesWS`, `LiveWS` and
+  the other classes a client is handed to), Gemini `live.connect()`,
+  `live.music.connect()` and, from `google-genai` / `@google/genai` 3.6,
+  `interactions.connect()` (in Node over WebRTC too), Mistral `audio.realtime`
+  and `audio.realtime_speech` (Python). They never pass the HTTP transport the
+  net guards. Each is now refused with `UnenforcedCallError` before anything is
+  dialled: a session has
+  no single request to prove, so it has no call site
+  ([providers §3.3](./docs/providers.md#sessions-refused-not-wrapped)). **Upgrade**,
+  and open sessions on a second, unwrapped client.
+- In Node, a wrapped `AzureOpenAI` client is **no longer `instanceof AzureOpenAI`**
+  (it still is `instanceof OpenAI`, and its calls are unchanged): the `openai`
+  library sends an Azure client to a native-`WebSocket` branch the SDK cannot
+  close, and picks that branch with `instanceof`. Write `instanceof OpenAI`, or
+  test the reference you wrapped. A subclass of `AzureOpenAI` is now refused
+  with `UnsupportedProviderError`; wrap an `AzureOpenAI` itself.
+- **Node: the Gemini NextGen surface `decisions`** (`@google/genai` 3.6) is
+  under the net like the other seven. On an earlier release of this SDK, a
+  body-bearing call on it (`decisions.create()`) left a wrapped client unproven.
+
 ### Docs
 
 - **A verifier of your own pins `typ` to `act+jwt`** as well as `alg`, as

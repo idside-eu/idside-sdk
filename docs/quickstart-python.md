@@ -721,6 +721,17 @@ implementing it in another language.
   (`responses.stream(model=..., input=...)`) is enforced like any other AI call.
 - **`client.with_options(...)` / `client.copy(...)` come back enforced**, and so
   does anything derived from those, recursively.
+- **WebSocket sessions are refused.** `realtime.connect()`, `responses.connect()`,
+  `live.connect()` and the other `openai` connections, `client.aio.live.connect()`
+  on `google-genai`, `audio.realtime` and `audio.realtime_speech` on `mistralai`
+  raise [`UnenforcedCallError`](./errors.md#unenforcedcallerror) on a wrapped
+  client before anything is dialled: a session has no single request ID Side
+  could prove ([why](./providers.md#sessions-refused-not-wrapped)). Open them on
+  an unwrapped client.
+- **WebRTC from a browser is out of scope.** A browser that holds an ephemeral
+  credential talks to the provider directly; no call of your server-side client
+  is involved, so nothing the SDK wraps can see it. Minting that credential on a
+  wrapped client is refused like any undeclared endpoint.
 
 ## Next
 

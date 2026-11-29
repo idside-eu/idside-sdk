@@ -1906,7 +1906,17 @@ def test_a_gemini_client_sending_outside_httpx_is_not_wrapped(
 #: off the same client, reached through a ``property`` and built lazily. No
 #: descriptor declares any of them, so every route they open is one the net must
 #: be the thing that closes.
-_NEXTGEN_SURFACES = ("interactions", "agents", "webhooks")
+_NEXTGEN_SURFACES = (
+    "interactions",
+    "agents",
+    "webhooks",
+    # Added by google-genai 3.6; the lock keeps 2.33.0 for Python 3.10.
+    *(
+        surface
+        for surface in ("decisions",)
+        if isinstance(getattr(genai.Client, surface, None), property)
+    ),
+)
 
 
 def _nextgen(client: Any, surface: str) -> Any:

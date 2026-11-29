@@ -216,6 +216,7 @@ dev = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.8" },
+    { name = "websockets", specifier = ">=13" },
 ]
 
 [[package]]

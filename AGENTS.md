@@ -17,6 +17,14 @@
   and incomplete installation of transport guards must fail explicitly.
   Bind internal provenance to the wrapped client, token and sending endpoint;
   preserve legitimate retries and roll back only patches owned by a failed wrap.
+  A WebSocket session never passes the HTTP transport and has no single
+  request to prove, so every session route a supported library offers is
+  refused on the wrapped instance before anything is dialled (`_sockets.py`,
+  `sockets.ts`), never wrapped and never patched on a class; a route that
+  cannot be closed refuses the wrap, and `test_socket_routes.py` /
+  `socketRoutes.test.ts` fail when an installed library adds one. In Node that
+  includes any `openai` older than 7.46.0 or whose release `getUserAgent()`
+  does not state: one named floor in `sockets.ts`.
   Validate all ten required authorization fields. Keep `source` and
   `legal_basis` opaque printable metadata; see `docs/versioning.md`.
 - Prompt cleaning is one engine written twice (`idside/_cleaning/`,

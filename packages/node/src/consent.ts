@@ -45,6 +45,7 @@ import {
   missingMessage,
   type Route,
 } from "./credentialRouting.ts";
+import { closeSessions } from "./sockets.ts";
 import { installTransportGuard, type NetState } from "./guard.ts";
 import type { Enforced } from "./enforced.ts";
 import * as log from "./log.ts";
@@ -304,8 +305,26 @@ function guardRoutedClients(
       undo,
     );
     assertCovered(routed, guarded, subject);
+    assertSessionsClosed(routed, subject, undo);
   }
   return scopes;
+}
+
+/**
+ * Refuse every WebSocket session a client can open, or refuse the client.
+ *
+ * The caller runs `undo` when this throws, so a route left open never leaves
+ * this attempt's net and refusals standing on a client that was not wrapped.
+ */
+function assertSessionsClosed(client: object, subject: string, undo: Array<() => void>): void {
+  const open = closeSessions(client, undo);
+  if (open === undefined) return;
+  const Subject = subject.charAt(0).toUpperCase() + subject.slice(1);
+  throw new UnsupportedProviderError(
+    `${Subject} can open WebSocket sessions, and ${open} could not be refused on it. A session never ` +
+      "passes the transport guard, so it would leave this client with no authorization and no certificate. " +
+      "The client was not wrapped; use a supported client version or report its shape.",
+  );
 }
 
 function wrapClient<T extends object>(
@@ -408,6 +427,10 @@ function wrapClient<T extends object>(
 
   let routedScopes: ReadonlyMap<object, object>;
   try {
+    // Sessions next: a WebSocket route never passes the net just installed, so
+    // it is refused where its library reads it, on this instance, or the client
+    // is refused and everything this attempt patched is taken back.
+    assertSessionsClosed(client, subject, undo);
     routedScopes = guardRoutedClients(client, options.credentials, adapter, lineage, transportScope, undo);
   } catch (error) {
     for (const step of undo.reverse()) step();

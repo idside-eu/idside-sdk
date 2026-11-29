@@ -669,6 +669,27 @@ language.
   (`models.list`, `files.delete`, polling a response id) pass through untouched.
 - **`client.withOptions(...)` / `client.copy(...)` come back enforced**, and so
   does anything derived from those, recursively.
+- **WebSocket sessions are refused.** Handing a wrapped `openai` client to
+  `OpenAIRealtimeWS`, `OpenAIRealtimeWebSocket`, `ResponsesWS`, `LiveWS` or the
+  other WebSocket classes, or calling `live.connect()` on a wrapped
+  `GoogleGenAI`, throws [`UnenforcedCallError`](./errors.md#unenforcedcallerror)
+  before anything is dialled: a session has no single request ID Side could
+  prove ([why](./providers.md#sessions-refused-not-wrapped)). Open them on an
+  unwrapped client.
+- **A wrapped `AzureOpenAI` is not `instanceof AzureOpenAI`.** To close its
+  Realtime route over the native `WebSocket`, the SDK gives that instance a
+  prototype of its own carrying every Azure method
+  ([why](./providers.md#sessions-refused-not-wrapped)); its calls are unchanged.
+  Test `instanceof OpenAI`, or keep the reference you built it from. A subclass of
+  `AzureOpenAI` is refused with `UnsupportedProviderError`.
+- **`openai` 7.46.0 or later.** An older `openai` client, or one whose release
+  cannot be read, is refused with `UnsupportedProviderError`: before 7.46.0 its
+  Realtime WebSocket classes read only what every HTTP request reads, so the SDK
+  could not close them. Upgrade `openai`.
+- **WebRTC from a browser is out of scope.** A browser that holds an ephemeral
+  credential talks to the provider directly; no call of your server-side client
+  is involved, so nothing the SDK wraps can see it. Minting that credential on a
+  wrapped client is refused like any undeclared endpoint.
 - **A wrapped client is not the provider's own type.** `Enforced<OpenAI>` is not
   assignable to `OpenAI`, and `parse()` / `stream()` lose the generic that types
   their parsed payload. Both are explained under

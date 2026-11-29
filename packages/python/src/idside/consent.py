@@ -18,7 +18,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from typing import Any, NamedTuple, cast
 
-from idside import _content_policy, _destination, _guard, _log
+from idside import _content_policy, _destination, _guard, _log, _sockets
 from idside._destination import Origin
 from idside._routing import NO_ROUTE, CredentialRouter, Route, missing_message
 from idside._transport import (
@@ -607,6 +607,10 @@ def _wrap(
             "not wrapped; pass the client an explicit HTTP client (http_client=, "
             "client=, or http_options.httpx_client=), or report its shape."
         )
+    # Sessions next: a WebSocket route never passes the net just installed, so
+    # it is refused where its library reads it, on this instance, or the client
+    # is refused and everything this attempt patched is taken back.
+    _close_sessions(client, resolved_adapter.name, "the '{}' client", undo)
     route_scopes = (
         lineage.route_scopes
         if lineage is not None
@@ -865,8 +869,44 @@ def _guard_routed_clients(
                 "wrapped; pass that client an explicit HTTP client (http_client=, "
                 "client=, or http_options.httpx_client=), or report its shape."
             )
+        _close_sessions(
+            routed_client,
+            labels[0],
+            "the client passed as credential '{}'",
+            undo,
+        )
         scopes.update(dict.fromkeys(labels, scope))
     return scopes
+
+
+def _close_sessions(
+    client: Any, name: str, subject: str, undo: list[Callable[[], None]]
+) -> None:
+    """Refuse every WebSocket session ``client`` can open, or refuse the wrap.
+
+    Either way out of here that is not a clean return undoes ``undo`` first:
+    a route left open, or a resource that raised while it was being reached,
+    must not leave this attempt's net and refusals standing on a client the
+    caller was told is not wrapped.
+    """
+    try:
+        unclosed = _sockets.close(client, undo)
+    except BaseException:
+        for step in reversed(undo):
+            step()
+        raise
+    if unclosed is None:
+        return
+    for step in reversed(undo):
+        step()
+    who = subject.format(name)
+    raise UnsupportedProviderError(
+        f"{who[:1].upper()}{who[1:]} can open WebSocket sessions, and "
+        f"{unclosed} could not be refused on it. A session never passes the "
+        "transport guard, so it would leave this client with no authorization and "
+        "no certificate. The client was not wrapped; use a supported client "
+        "version or report its shape."
+    )
 
 
 def _refuse_diverging_derivation(

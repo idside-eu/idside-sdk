@@ -44,7 +44,7 @@ import { IDSideError, ConsentDeniedError } from "@idside/sdk"; // Node.js
 | [`ToolUseRefusedError`](#tooluserefusederror) | the call hands the model a tool — `tools` or any other tool field — and this user has not accepted agentic tools: refused, never asked, or refused by a policy | no | retry without the tools, or route the user to a non-agentic path |
 | [`CredentialRoutingError`](#credentialroutingerror) | the `credentials` given to `wrap()` cannot route | no | fix the mapping — raised at `wrap()` time |
 | [`MissingCredentialError`](#missingcredentialerror) | this user's answer needs a credential you have not provisioned | no | provision it and label it |
-| [`UnenforcedCallError`](#unenforcedcallerror) | a body-bearing request was about to leave a wrapped client without going through enforcement | no | send that traffic on a second, unwrapped client |
+| [`UnenforcedCallError`](#unenforcedcallerror) | a body-bearing request was about to leave a wrapped client without going through enforcement, or a WebSocket session was about to open on one | no | send that traffic on a second, unwrapped client |
 | [`ContentBlockedError`](#contentblockederror) | the organization's prompt-cleaning policy blocks this call: a *block* rule found something in it | no, not as it is | let the person remove that content |
 | [`ContentPolicyError`](#contentpolicyerror) | the prompt-cleaning policy from the cloud did not check out, or cannot be applied — or this machine's clock is out of step with it, or a cache served an old one, which the message says | no | set the clock (NTP), or keep the policy route out of a cache, when the message names it; otherwise upgrade the SDK, and report it if it persists |
 | [`IDSideError`](#idsideerror) | base class — catch-all | — | — |
@@ -1115,6 +1115,14 @@ building its own HTTP client, and no descriptor declares a call site on any of
 their routes. They are guarded rather than left open, so a retrieval on them
 still works and a body-bearing call is refused with a message naming the
 surface. Use a second, unwrapped `GoogleGenAI` client for that API.
+
+It is also what you hit when you open a **WebSocket session** on a wrapped client:
+`openai`'s Realtime, Responses, Live and translation connections, Gemini Live,
+Mistral realtime audio. A session never passes the HTTP transport, and it has no
+single request ID Side could authorize and prove, so it is refused before
+anything is dialled, with a message naming the route
+([why](./providers.md#sessions-refused-not-wrapped)). Releases up to and
+including `0.1.0.dev4` let these sessions through without a token.
 
 What to do: **build a second, unwrapped client** for non-inference traffic.
 

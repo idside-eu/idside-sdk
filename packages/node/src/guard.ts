@@ -32,6 +32,7 @@
 
 import { requestOrigin, requestPath } from "./destination.ts";
 import { UnenforcedCallError } from "./exceptions.ts";
+import { refuseSurfaceSession } from "./sockets.ts";
 
 /** Private, unforgeable marker so a second wrap() never stacks two nets. */
 const GUARDED: unique symbol = Symbol("idside.guard.installed");
@@ -589,6 +590,7 @@ const NEXTGEN_SURFACES = [
   "environments",
   "credentials",
   "voices",
+  "decisions",
 ] as const;
 
 /** Private marker holding, on one client, the installs its surfaces must carry. */
@@ -605,7 +607,7 @@ interface NextGenInstall {
 /** Added to the refusal, because the generic advice does not name this door. */
 const NEXTGEN_HINT =
   "This one went out on a Gemini NextGen surface — interactions, webhooks, agents, triggers, " +
-  "environments, credentials, voices, or the client getNextGenClient() returns. No provider descriptor declares a call site " +
+  "environments, credentials, voices, decisions, or the client getNextGenClient() returns. No provider descriptor declares a call site " +
   "there, so there is no endpoint for ID Side to decide and nothing on those routes can be authorized: " +
   "use a second, unwrapped GoogleGenAI client for them.";
 
@@ -677,7 +679,7 @@ function shadowSurface(
   const previous = Object.getOwnPropertyDescriptor(client, name);
   const shadow = function (this: object): unknown {
     const surface = original.call(this);
-    if (isObject(surface) && !shadowFactory(surface, "getClient", installs, "refuse")) {
+    if (isObject(surface) && !(shadowFactory(surface, "getClient", installs, "refuse") && refuseSurfaceSession(surface))) {
       throw new UnenforcedCallError(NEXTGEN_UNGUARDABLE);
     }
     return surface;
@@ -770,7 +772,10 @@ function guardBuiltSurfaces(
   let covered = true;
   for (const name of NEXTGEN_SURFACES) {
     for (const built of [ownValue(client, `_${name}`), ownValue(client, name)]) {
-      if (built !== undefined) covered = shadowFactory(built, "getClient", installs, "refuse") && covered;
+      if (built !== undefined) {
+        covered = shadowFactory(built, "getClient", installs, "refuse") && covered;
+        covered = refuseSurfaceSession(built, rollbacks) && covered;
+      }
     }
   }
   const sdk = ownValue(client, "_nextGenClient");

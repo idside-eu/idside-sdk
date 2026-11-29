@@ -1395,6 +1395,14 @@ test("copy() is checked like withOptions()", () => {
     baseURL: string;
     fetch = async () => new Response("{}");
     chat = { completions: { create: async (_body: Record<string, unknown>) => ({}) } };
+    // What a current library has and the SDK reads and closes: its release, and
+    // the WebSocket handshake hook.
+    getUserAgent() {
+      return "OpenAI/JS 7.55.0";
+    }
+    _buildWebSocketHeaders() {
+      return {};
+    }
     constructor(baseURL = "https://api.openai.com/v1") {
       this.baseURL = baseURL;
     }
@@ -1643,6 +1651,14 @@ test("a refused derivation is refused before the client is even constructed", ()
     baseURL = "https://api.openai.com/v1";
     fetch = async () => new Response("{}");
     chat = { completions: { create: async (_body: Record<string, unknown>) => ({}) } };
+    // What a current library has and the SDK reads and closes: its release, and
+    // the WebSocket handshake hook.
+    getUserAgent() {
+      return "OpenAI/JS 7.55.0";
+    }
+    _buildWebSocketHeaders() {
+      return {};
+    }
     constructor() {
       constructed++;
     }

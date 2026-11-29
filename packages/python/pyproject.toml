@@ -99,6 +99,9 @@ dev = [
   # Installed here so the net is tested against the transport callers really
   # hold, and not only against a stand-in written to match it.
   "httpx2>=2.7",
+  # The local WebSocket server tests/test_socket_routes.py points real provider
+  # clients at, to prove a wrapped client opens no session.
+  "websockets>=13",
 ]
 
 [tool.hatch.version]
