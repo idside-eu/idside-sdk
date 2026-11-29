@@ -175,6 +175,12 @@ test("odd counts never throw", () => {
   assert.ok(error.userMessage().includes("It contains email addresses."));
   Object.defineProperty(error, "blocked", { value: null });
   assert.ok(error.userMessage().includes("information your organization protects"));
+  // A count no number can hold is Infinity, counted once, and Python reads an
+  // int that large the same way; counts are added as numbers in both.
+  Object.defineProperty(error, "blocked", { value: { email: JSON.parse("1e400") } });
+  assert.ok(error.userMessage().includes("It contains an email address."));
+  Object.defineProperty(error, "blocked", { value: { "custom:A": 1e308, "custom:B": 1e308, "custom:C": 1.5 } });
+  assert.ok(error.userMessage().includes("It contains terms your organization has listed."));
 });
 
 const DENIED_OTHER = {

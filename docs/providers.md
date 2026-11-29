@@ -337,6 +337,15 @@ raise `UnsupportedProviderError` instead of wrapping with a door open. In Node
 that is any `openai` older than 7.46.0, read from the client itself: before that
 release the Realtime classes read nothing the SDK can close.
 
+A client's library is read from its classes. In Python that is the client's
+whole ancestry, so a subclass of your own, wrapped with `adapter=`, has the
+sessions of its parent refused. In Node it is the class names, and where a
+bundler minified them (`OpenAI` becomes `a`), the method each route reads: such a
+client is closed like any other. One case cannot be decided without a name: a
+client whose own class does not define that method may be an `AzureOpenAI`, so
+`wrap()` refuses it. Keep the class names when you bundle `openai` (esbuild's
+`--keep-names`), or wrap a plain `OpenAI` client.
+
 In Node, `AzureOpenAI` needs one more step. The `openai` library tells an Azure
 client apart with `instanceof AzureOpenAI`, in its realtime classes and nowhere
 on the HTTP path, and its Azure branch for the native `WebSocket` reads nothing

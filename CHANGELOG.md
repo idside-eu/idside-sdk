@@ -45,6 +45,13 @@ version number promises — and what it deliberately does not — is
   close, and picks that branch with `instanceof`. Write `instanceof OpenAI`, or
   test the reference you wrapped. A subclass of `AzureOpenAI` is now refused
   with `UnsupportedProviderError`; wrap an `AzureOpenAI` itself.
+- The sessions are closed on a client the SDK recognises by something other
+  than its class's own name or module, too: in Python, a subclass of a provider
+  client wrapped with `adapter=`; in Node, an `openai` client whose class names
+  a bundler minified. There, a subclass of `OpenAI` whose name cannot be read,
+  `AzureOpenAI` included, is refused with `UnsupportedProviderError`: keep the
+  class names when bundling `openai` (esbuild's `--keep-names`), or wrap a
+  plain `OpenAI` client.
 - **Node: the Gemini NextGen surface `decisions`** (`@google/genai` 3.6) is
   under the net like the other seven. On an earlier release of this SDK, a
   body-bearing call on it (`decisions.create()`) left a wrapped client unproven.

@@ -35,6 +35,7 @@ import pytest
 
 from idside import _sockets, consent
 from idside._transport import ConsentDecision
+from idside.adapters import get_adapter_for
 from idside.exceptions import UnenforcedCallError, UnsupportedProviderError
 
 openai = pytest.importorskip("openai")
@@ -830,6 +831,42 @@ def _refuses(call: Callable[[], Any]) -> bool:
     return False
 
 
+class _HouseOpenAI(openai.OpenAI):  # type: ignore[misc]
+    """An application's own subclass: its class lives outside `openai`."""
+
+
+def test_a_subclass_defined_outside_the_library_has_its_sessions_refused() -> None:
+    """A library is told by a client's ancestry, not by where its class is written.
+
+    Auto-detection reads the module of the client's own class, so a subclass an
+    application defines is wrapped with `adapter=`. It opens the same sessions
+    as its parent, and told by its own module alone it kept every one of them.
+    """
+    client = _HouseOpenAI(
+        api_key=_OPENAI_KEY, base_url="http://127.0.0.1:9/v1", max_retries=0
+    )
+    assert not type(client).__module__.startswith("openai")
+    wrapped = consent.wrap(
+        client,
+        consent_client=_Cloud(),
+        adapter=get_adapter_for(_openai("http://127.0.0.1:9")),
+    )
+    with pytest.raises(UnenforcedCallError):
+        wrapped.realtime.connect(model="gpt-realtime")
+    with pytest.raises(UnenforcedCallError):
+        wrapped._websocket_query_params(httpx.URL("ws://127.0.0.1:9/x"), {})
+
+
+def test_the_nearest_library_in_the_ancestry_decides() -> None:
+    parent = _library_class("openai._client", {"_websocket_query_params": lambda s: 1})
+    child = type("House", (parent,), {"__module__": "medhelp.clients"})
+    undo: list[Callable[[], None]] = []
+    client = child()
+    assert _sockets.close(client, undo) is None
+    assert _refuses(client._websocket_query_params)
+    assert len(undo) == 1
+
+
 def test_an_unknown_library_has_nothing_to_close() -> None:
     undo: list[Callable[[], None]] = []
     client = anthropic.Anthropic(api_key=_ANTHROPIC_KEY, base_url="http://127.0.0.1:9")
@@ -884,6 +921,24 @@ def test_a_shadow_put_on_an_own_attribute_is_put_back() -> None:
     assert _sockets._shadow(target, "connect", "refused", undo)
     undo[0]()
     assert target.connect == "the developer's own"
+
+
+def test_a_shadow_stored_out_of_reach_is_taken_back() -> None:
+    """A write that lands where it cannot be read back is not left behind.
+
+    The wrap is refused for it, so the refusal must not stay on a client the
+    caller was told is not wrapped.
+    """
+
+    class Elsewhere:
+        __module__ = "openai.x"
+        __slots__ = ("connect",)
+
+    target = Elsewhere()
+    undo: list[Callable[[], None]] = []
+    assert not _sockets._shadow(target, "connect", "refused", undo)
+    assert undo == []
+    assert not hasattr(target, "connect")
 
 
 def test_a_shadow_a_setter_swallows_is_reported() -> None:

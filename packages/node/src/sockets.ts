@@ -47,6 +47,15 @@
  * whose own prototype is `AzureOpenAI.prototype` is handled that way: a subclass
  * of it is refused rather than guessed at.
  *
+ * A library is told by the names of its classes, and by its shape when they
+ * cannot be read. A bundler that minifies `openai` renames `OpenAI` and keeps
+ * every member, and `wrap()` still recognises such a client by its call sites:
+ * told by name alone, it was wrapped with every session route open. So for the
+ * library `wrap()` detected, the hook itself (`_buildWebSocketHeaders`, or
+ * `apiClient.getWebsocketBaseUrl`) is enough. What a name alone decides cannot
+ * be decided without it: an unnamed client whose own class does not define the
+ * hook may be an `AzureOpenAI`, so it is refused.
+ *
  * Every patch is read back, and each one pushes its reversal onto `undo`, so a
  * wrap that fails takes back exactly what it did. Like the guard, this module
  * logs nothing.
@@ -57,10 +66,14 @@ import { UnenforcedCallError } from "./exceptions.ts";
 /** Marker on a refusal, so a second `wrap()` neither stacks one nor owns it. */
 const REFUSED: unique symbol = Symbol("idside.sockets.refused");
 
-/** The refusal, in the same words as the Python SDK's. */
+/**
+ * The refusal, in the same words as the Python SDK's. A route is written to be
+ * read inside a sentence (`wrap()` names the one it could not close), so it
+ * takes its capital here, where it opens one.
+ */
 function message(route: string): string {
   return (
-    `${route} opens a WebSocket session from a consent-enforced client, so it was NOT opened. ` +
+    `${route.charAt(0).toUpperCase()}${route.slice(1)} opens a WebSocket session from a consent-enforced client, so it was NOT opened. ` +
     "A session carries many messages and has no single request ID Side could authorize and prove, " +
     "so no call site can cover it, and the transport guard never sees it. Open sessions on a " +
     "second, UNWRAPPED client — there is no bypass option on a wrapped one."
@@ -206,28 +219,64 @@ export function refuseSurfaceSession(surface: object, undo: Array<() => void> = 
   return shadow(surface, "connect", refusal("`interactions.connect()` (a Live Interaction, over WebSocket or WebRTC)"), undo);
 }
 
+/** The descriptors' names for the two libraries that put a session on a client. */
+const OPENAI_LIBRARY = "openai";
+const GENAI_LIBRARY = "google.genai";
+
+const HOOK = "_buildWebSocketHeaders";
+
+const UNNAMED_SUBCLASS =
+  "the Realtime route of a client whose class names cannot be read (a bundler minified them): its own class " +
+  "does not define the handshake hook, so it may be an `AzureOpenAI`, whose native-WebSocket route needs a " +
+  "closure of its own, and nothing tells the two apart (keep the class names when bundling `openai`, or " +
+  "wrap a plain `OpenAI` client)";
+
+/** Whether the class `client` was built from is the one that defines the hook. */
+function definesHook(client: object): boolean {
+  const own = Object.getPrototypeOf(client) as object | null;
+  return own !== null && Object.hasOwn(own, HOOK);
+}
+
+function hasAddressMethod(apiClient: unknown): boolean {
+  return (
+    apiClient !== null &&
+    typeof apiClient === "object" &&
+    typeof (apiClient as { getWebsocketBaseUrl?: unknown }).getWebsocketBaseUrl === "function"
+  );
+}
+
 /**
  * Refuse every WebSocket session `client` can open, on this instance.
+ *
+ * `library` is the client library `wrap()` detected (a descriptor's
+ * `clientModule`). It is what lets a client be told by its shape when its class
+ * names say nothing, and what keeps that reading off another library's client.
  *
  * Returns `undefined` when every route is closed, or when the client belongs to
  * no library that opens one; otherwise a description of the route left open,
  * and `wrap()` refuses the client and runs `undo`.
  */
-export function closeSessions(client: object, undo: Array<() => void>): string | undefined {
+export function closeSessions(client: object, undo: Array<() => void>, library?: string): string | undefined {
   const chain = lineage(client);
-  if (chain.includes("OpenAI") && !atFloor(client)) return OLD_OPENAI;
-  if (chain.includes("AzureOpenAI")) {
-    const open = detachAzure(client, undo);
-    if (open !== undefined) return open;
+  const named = chain.includes("OpenAI");
+  if (named || library === OPENAI_LIBRARY) {
+    const hook = (client as Record<string, unknown>)[HOOK];
+    if (named || typeof hook === "function") {
+      if (!atFloor(client)) return OLD_OPENAI;
+      if (chain.includes("AzureOpenAI")) {
+        const open = detachAzure(client, undo);
+        if (open !== undefined) return open;
+      } else if (!named && !definesHook(client)) {
+        return UNNAMED_SUBCLASS;
+      }
+      // A release at the floor that has no hook is not one this SDK knows.
+      if (typeof hook !== "function") return OLD_OPENAI;
+      return closeMethod(client, HOOK, "a Realtime, Responses or Live WebSocket class", undo);
+    }
   }
-  if (chain.includes("OpenAI")) {
-    // A release at the floor that has no hook is not one this SDK knows.
-    if (typeof (client as { _buildWebSocketHeaders?: unknown })._buildWebSocketHeaders !== "function") return OLD_OPENAI;
-    return closeMethod(client, "_buildWebSocketHeaders", "A Realtime, Responses or Live WebSocket class", undo);
-  }
-  if (chain.includes("GoogleGenAI")) {
-    const apiClient = Object.getOwnPropertyDescriptor(client, "apiClient")?.value as unknown;
-    return closeMethod(apiClient, "getWebsocketBaseUrl", "A Gemini WebSocket session (`live.connect()` and every route reading its address)", undo);
+  const apiClient = Object.getOwnPropertyDescriptor(client, "apiClient")?.value as unknown;
+  if (chain.includes("GoogleGenAI") || (library === GENAI_LIBRARY && hasAddressMethod(apiClient))) {
+    return closeMethod(apiClient, "getWebsocketBaseUrl", "a Gemini WebSocket session (`live.connect()` and every route reading its address)", undo);
   }
   return undefined;
 }

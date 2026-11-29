@@ -69,10 +69,19 @@ def _key(cls: type) -> str:
 
 
 def _count(value: object) -> float:
-    """A rule's count as a number; anything that is not one counts once."""
+    """A rule's count as a number; anything that is not one counts once.
+
+    Read as a float, as Node reads every number: an int no float can hold is
+    Infinity there, so it counts once here too, and adding two counts never
+    overflows.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 1
-    return value if math.isfinite(value) else 1
+    try:
+        number = float(value)
+    except OverflowError:
+        return 1
+    return number if math.isfinite(number) else 1
 
 
 def _phrase_key(rule: object) -> str:

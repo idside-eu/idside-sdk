@@ -306,6 +306,17 @@ def test_odd_counts_never_raise() -> None:
     assert "It contains email addresses." in error.user_message()
     error.blocked = None  # type: ignore[assignment]
     assert "information your organization protects" in error.user_message()
+    # An int no float can hold is what Node reads as Infinity: counted once.
+    error.blocked = {"email": 10**400}
+    assert "It contains an email address." in error.user_message()
+    assert (
+        ContentBlockedError({"iban": 10**400})
+        .user_message("fr")
+        .endswith("Retirez cette information, puis renvoyez votre message.")
+    )
+    # Counts are added as Node adds them, so a sum past a float is plural.
+    error.blocked = {"custom:A": 10**308, "custom:B": 10**308, "custom:C": 1.5}
+    assert "It contains terms your organization has listed." in error.user_message()
 
 
 @pytest.mark.parametrize(

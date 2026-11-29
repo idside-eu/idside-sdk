@@ -726,6 +726,120 @@ test("openai release: a derived client is held to the same floor", () => {
   }
 });
 
+// ── class names a bundler minified: recognised by shape, never left open ─────
+
+/**
+ * Run `body` with these classes named as a minifier leaves them. A bundler that
+ * minifies a provider library renames its classes and keeps every member, and
+ * `wrap()` still recognises such a client by its call sites.
+ */
+function minified<T>(classes: ReadonlyArray<abstract new (...args: never[]) => unknown>, body: () => T): T {
+  const names = classes.map((cls) => cls.name);
+  for (const cls of classes) Object.defineProperty(cls, "name", { value: "a", configurable: true });
+  try {
+    return body();
+  } finally {
+    classes.forEach((cls, index) => Object.defineProperty(cls, "name", { value: names[index], configurable: true }));
+  }
+}
+
+test("minified: an openai client whose class lost its name has its sessions refused", async () => {
+  const wrapped = minified([OpenAI], () => wrap(openai("http://127.0.0.1:9"), { consentClient: cloud() }));
+  assert.ok(Object.hasOwn(wrapped, "_buildWebSocketHeaders"), "the handshake hook was left open");
+  await assert.rejects(
+    OpenAIRealtimeWS.create(wrapped as unknown as OpenAI, { model: "gpt-realtime" }) as Promise<unknown>,
+    UnenforcedCallError,
+  );
+  assert.throws(
+    () => (wrapped as unknown as { _buildWebSocketHeaders: (headers: object) => object })._buildWebSocketHeaders({}),
+    UnenforcedCallError,
+  );
+});
+
+test("minified: an openai client below the floor is refused whatever its class is called", () => {
+  minified([OpenAI], () => {
+    const client = reporting("a/JS 7.45.1");
+    assert.throws(() => wrap(client, { consentClient: cloud() }), tooOld);
+    assert.ok(!Object.hasOwn(client, "_buildWebSocketHeaders"));
+  });
+});
+
+test("minified: a subclass nobody can name, AzureOpenAI among them, is refused and nothing stays patched", () => {
+  class House extends OpenAI {}
+  for (const make of [
+    () => azureOver(azureWire()),
+    () => new House({ apiKey: "sk-test-default", baseURL: "http://127.0.0.1:9/v1" }), // pragma: allowlist secret
+  ]) {
+    minified([OpenAI, AzureOpenAI, House], () => {
+      const raw = make();
+      const prototype = Object.getPrototypeOf(raw) as object;
+      const fetchBefore = (raw as unknown as Record<string, unknown>).fetch;
+      assert.throws(
+        () => wrap(raw, { consentClient: cloud() }),
+        (error: unknown) =>
+          error instanceof UnsupportedProviderError &&
+          error.message.includes("class names") &&
+          error.message.includes("AzureOpenAI"),
+      );
+      assert.equal(Object.getPrototypeOf(raw), prototype);
+      assert.ok(!Object.hasOwn(raw, "_buildWebSocketHeaders"));
+      assert.equal((raw as unknown as Record<string, unknown>).fetch, fetchBefore, "the transport guard was left installed");
+    });
+  }
+});
+
+test("closeSessions: the hook is read by shape for the openai library only, and from a prototype", () => {
+  class Renamed {
+    getUserAgent() {
+      return "a/JS 7.55.0";
+    }
+    _buildWebSocketHeaders() {
+      return {};
+    }
+  }
+  const hooked = new Renamed();
+  // Another library's client that happens to carry the name is not openai's.
+  const untouched: Array<() => void> = [];
+  assert.equal(closeSessions(hooked, untouched, "anthropic"), undefined);
+  assert.equal(closeSessions(hooked, untouched), undefined);
+  assert.deepEqual(untouched, []);
+  const undo: Array<() => void> = [];
+  assert.equal(closeSessions(hooked, undo, "openai"), undefined);
+  assert.equal(undo.length, 1);
+  assert.throws(() => hooked._buildWebSocketHeaders(), UnenforcedCallError);
+  for (const step of undo) step();
+  assert.deepEqual(hooked._buildWebSocketHeaders(), {});
+
+  // No prototype to own the hook: nothing says which class this is.
+  const bare = Object.assign(Object.create(null) as Record<string, unknown>, {
+    getUserAgent: () => "a/JS 7.55.0",
+    _buildWebSocketHeaders: () => ({}),
+  });
+  assert.match(closeSessions(bare, [], "openai") ?? "", /class names/);
+});
+
+test("closeSessions: a Gemini client whose class lost its name is closed by its address method", () => {
+  class Renamed {
+    readonly apiClient: unknown;
+    constructor(apiClient: unknown) {
+      this.apiClient = apiClient;
+    }
+  }
+  const apiClient = { getWebsocketBaseUrl: () => "wss://127.0.0.1:9" };
+  const undo: Array<() => void> = [];
+  assert.equal(closeSessions(new Renamed(apiClient), undo, "google.genai"), undefined);
+  assert.equal(undo.length, 1);
+  assert.throws(() => apiClient.getWebsocketBaseUrl(), UnenforcedCallError);
+
+  // Without the method, or for another library, there is nothing to tell it by.
+  for (const other of [undefined, null, {}, "text"]) {
+    assert.equal(closeSessions(new Renamed(other), [], "google.genai"), undefined);
+  }
+  const untouched = { getWebsocketBaseUrl: () => "wss://127.0.0.1:9" };
+  assert.equal(closeSessions(new Renamed(untouched), [], "openai"), undefined);
+  assert.doesNotThrow(() => untouched.getWebsocketBaseUrl());
+});
+
 // ── Gemini Live Interactions over WebRTC: no offer leaves on the raw fetch ────
 
 /** A peer connection that produces an SDP offer and nothing else. */
@@ -831,8 +945,21 @@ test("closeSessions: a route already refused is not refused twice", () => {
 test("closeSessions: a write the client swallows is a route left open", () => {
   const swallowing = new Proxy(openai("http://127.0.0.1:9"), { defineProperty: () => true });
   const undo: Array<() => void> = [];
-  assert.match(closeSessions(swallowing, undo) ?? "", /WebSocket/);
+  // Named as wrap() writes it inside its own sentence: "…, and a Realtime, … could not be refused on it."
+  assert.equal(closeSessions(swallowing, undo), "a Realtime, Responses or Live WebSocket class");
   assert.deepEqual(undo, []);
+});
+
+test("a refusal opens its sentence with the route, capital first", () => {
+  const wrapped = wrap(openai("http://127.0.0.1:9"), { consentClient: cloud() }) as unknown as {
+    _buildWebSocketHeaders: (headers: object) => object;
+  };
+  assert.throws(
+    () => wrapped._buildWebSocketHeaders({}),
+    (error: unknown) =>
+      error instanceof UnenforcedCallError &&
+      error.message.startsWith("A Realtime, Responses or Live WebSocket class opens a WebSocket session"),
+  );
 });
 
 // ── the HTTP net is unchanged ────────────────────────────────────────────────

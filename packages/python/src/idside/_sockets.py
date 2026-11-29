@@ -139,6 +139,11 @@ def _shadow(target: Any, name: str, value: Any, undo: list[Callable[[], None]]) 
         return False
     current = getattr(target, "__dict__", {}).get(name)
     if current is not value:
+        # The write went where it cannot be read back (a slot, a store of the
+        # object's own). The wrap is refused for it, so it is not left behind.
+        with contextlib.suppress(Exception):
+            if getattr(target, name, None) is value:
+                delattr(target, name)
         return False
 
     def restore() -> None:
@@ -266,7 +271,7 @@ def _close_mistral(client: Any, undo: list[Callable[[], None]]) -> str | None:
     return None
 
 
-#: Which closer a client's library takes, by the top-level module of its class.
+#: Which closer a client's library takes, by the top-level module of a class.
 _CLOSERS: dict[str, Callable[[Any, list[Callable[[], None]]], str | None]] = {
     "openai": _close_openai,
     "google.genai": _close_genai,
@@ -281,9 +286,15 @@ def close(client: Any, undo: list[Callable[[], None]]) -> str | None:
     that the client belongs to no library known to open one (``anthropic``,
     a test double). Each patch made appends its reversal to ``undo``, so the
     caller can take back everything a failed wrap did.
+
+    The library is read along the client's ancestry, nearest class first, and
+    not from its own class alone: a subclass an application defines lives in the
+    application's module, is wrapped with ``adapter=``, and opens every session
+    its parent opens.
     """
-    module = type(client).__module__
-    for library, closer in _CLOSERS.items():
-        if module == library or module.startswith(library + "."):
-            return closer(client, undo)
+    for ancestor in type(client).__mro__:
+        module = ancestor.__module__
+        for library, closer in _CLOSERS.items():
+            if module == library or module.startswith(library + "."):
+                return closer(client, undo)
     return None

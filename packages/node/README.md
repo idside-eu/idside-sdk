@@ -27,7 +27,9 @@ npm install @idside/sdk
 The SDK wraps the provider client you already use (`openai`,
 `@anthropic-ai/sdk`, `@google/genai`, `@mistralai/mistralai`); it does not
 replace it, and you do not choose a provider when you install it. Starting from
-nothing, install both at once: `npm install @idside/sdk openai`.
+nothing, install both at once: `npm install @idside/sdk openai`. An `openai`
+client must be 7.46.0 or later: an older one is refused when you wrap it
+([why](https://github.com/idside-eu/idside-sdk/blob/main/docs/providers.md#sessions-refused-not-wrapped)).
 
 Only pre-releases exist so far: a plain install gets the one npm's `latest`
 dist-tag points at, and `@idside/sdk@next` always gets the newest. Once a stable
@@ -65,6 +67,10 @@ On every intercepted AI call the wrapped client:
 4. calls the provider.
 
 If the decision cannot be verified, **the call does not happen** (fail-closed).
+Every error then carries, next to the message written for you, a sentence to
+show the person who wrote the prompt: `error.userMessage("en")` or
+`error.userMessage("fr")`, never a value of the prompt or an identifier
+([how](https://github.com/idside-eu/idside-sdk/blob/main/docs/errors.md#showing-a-blocked-call-to-the-person-who-wrote-it)).
 
 ### Naming the end user
 
@@ -307,6 +313,15 @@ custom adapter with `registerAdapter()`.
   A client whose transport the SDK cannot find is **not wrapped**
   (`UnsupportedProviderError`): build Mistral with
   `httpClient: new HTTPClient()`, whose default HTTP client is out of reach.
+- **WebSocket sessions are refused.** A wrapped `openai` client handed to
+  `OpenAIRealtimeWS`, `OpenAIRealtimeWebSocket`, `ResponsesWS`, `LiveWS` or
+  another WebSocket class, and `live.connect()` or `interactions.connect()` on a
+  wrapped `GoogleGenAI`, throw `UnenforcedCallError` before anything is dialled:
+  a session has no single request ID Side could authorize and prove. Open
+  sessions on an unwrapped client. To close Azure's route over the native
+  `WebSocket`, a wrapped `AzureOpenAI` is no longer `instanceof AzureOpenAI` (it
+  stays `instanceof OpenAI`, and its calls are unchanged)
+  ([why](https://github.com/idside-eu/idside-sdk/blob/main/docs/providers.md#sessions-refused-not-wrapped)).
 - **One server.** `wrap()` binds the client to the origin of its base URL, and
   the guard refuses an authorized request sent anywhere else — a `baseURL`
   changed after wrapping included. A client passed in `credentials` is bound

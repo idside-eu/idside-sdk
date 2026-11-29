@@ -76,6 +76,14 @@ is checked at `wrap()` rather than discovered later on purpose: refusing the
 keyword mid-call would fail the request *after* ID Side had authorized it and
 recorded the certificate, while every bodyless call kept working.
 
+WebSocket sessions are refused too: `realtime.connect()`, `responses.connect()`,
+`live.connect()` and the other `openai` connections, `client.aio.live.connect()`
+on `google-genai`, `audio.realtime` and `audio.realtime_speech` on `mistralai`
+raise `UnenforcedCallError` on a wrapped client before anything is dialled. A
+session has no single request ID Side could authorize and prove
+([why](https://github.com/idside-eu/idside-sdk/blob/main/docs/providers.md#sessions-refused-not-wrapped)):
+open it on an unwrapped client.
+
 ## What a single call may not do
 
 The certificate describes the request the SDK authorized, so an option that would
@@ -202,6 +210,10 @@ once: changing it after `wrap()` reroutes nothing, derived clients included.
 
 All errors inherit `IDSideError` except `UnenforcedCallError` (see above). None of them ever means "call the provider
 anyway" — when authorization did not succeed, the AI call simply did not happen.
+Each one carries, next to the message written for you, a sentence to show the
+person who wrote the prompt: `error.user_message("en")` or
+`error.user_message("fr")`, never a value of the prompt or an identifier
+([how](https://github.com/idside-eu/idside-sdk/blob/main/docs/errors.md#showing-a-blocked-call-to-the-person-who-wrote-it)).
 
 | Error | Meaning | What to do |
 | ----- | ------- | ---------- |

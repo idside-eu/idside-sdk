@@ -43,6 +43,12 @@ jobs:
       - name: Installed versions
         run: uv pip list | grep -iE '^(openai|google-genai|mistralai|anthropic|websockets) '
 
+      # The test module skips itself when one of these does not import, which is
+      # right on a machine without the library and wrong here: a release that
+      # moved a module would leave this job green without running one test.
+      - name: Every module the tests import is still there
+        run: uv run --no-sync python -c "import openai, anthropic, google.genai, google.genai.types, mistralai.client, websockets.sync.server"
+
       # `--no-sync`: a sync would put the locked versions back.
       - name: Session routes and their tripwires
         run: uv run --no-sync pytest tests/test_socket_routes.py -p no:cacheprovider
@@ -67,8 +73,11 @@ jobs:
       - name: Upgrade the provider libraries to their newest release
         run: npm install --no-save openai@latest @google/genai@latest @mistralai/mistralai@latest @anthropic-ai/sdk@latest ws@latest
 
+      # `npm ls` exits 1 on a version outside the range package.json declares,
+      # which is what a new major is: the list is for the log, and the tests
+      # below are what must run against it.
       - name: Installed versions
-        run: npm ls openai @google/genai @mistralai/mistralai @anthropic-ai/sdk ws
+        run: npm ls openai @google/genai @mistralai/mistralai @anthropic-ai/sdk ws || true
 
       - name: Session routes and their tripwires
         run: node --test test/socketRoutes.test.ts

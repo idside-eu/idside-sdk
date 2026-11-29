@@ -24,7 +24,11 @@
   cannot be closed refuses the wrap, and `test_socket_routes.py` /
   `socketRoutes.test.ts` fail when an installed library adds one. In Node that
   includes any `openai` older than 7.46.0 or whose release `getUserAgent()`
-  does not state: one named floor in `sockets.ts`.
+  does not state: one named floor in `sockets.ts`. Which library a client
+  belongs to is read along its ancestry in Python (a subclass wrapped with
+  `adapter=` counts) and, in Node, from the method a route reads when a
+  bundler minified the class names; an `openai` subclass nobody can name is
+  refused there, because it may be an `AzureOpenAI`.
   Validate all ten required authorization fields. Keep `source` and
   `legal_basis` opaque printable metadata; see `docs/versioning.md`.
 - Prompt cleaning is one engine written twice (`idside/_cleaning/`,

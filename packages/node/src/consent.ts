@@ -305,7 +305,7 @@ function guardRoutedClients(
       undo,
     );
     assertCovered(routed, guarded, subject);
-    assertSessionsClosed(routed, subject, undo);
+    assertSessionsClosed(routed, adapter, subject, undo);
   }
   return scopes;
 }
@@ -313,11 +313,14 @@ function guardRoutedClients(
 /**
  * Refuse every WebSocket session a client can open, or refuse the client.
  *
+ * The adapter names the library the client was recognised as, so a client whose
+ * class names a bundler minified is still read by its shape.
+ *
  * The caller runs `undo` when this throws, so a route left open never leaves
  * this attempt's net and refusals standing on a client that was not wrapped.
  */
-function assertSessionsClosed(client: object, subject: string, undo: Array<() => void>): void {
-  const open = closeSessions(client, undo);
+function assertSessionsClosed(client: object, adapter: ProviderAdapter, subject: string, undo: Array<() => void>): void {
+  const open = closeSessions(client, undo, adapter.descriptor.clientModule);
   if (open === undefined) return;
   const Subject = subject.charAt(0).toUpperCase() + subject.slice(1);
   throw new UnsupportedProviderError(
@@ -430,7 +433,7 @@ function wrapClient<T extends object>(
     // Sessions next: a WebSocket route never passes the net just installed, so
     // it is refused where its library reads it, on this instance, or the client
     // is refused and everything this attempt patched is taken back.
-    assertSessionsClosed(client, subject, undo);
+    assertSessionsClosed(client, adapter, subject, undo);
     routedScopes = guardRoutedClients(client, options.credentials, adapter, lineage, transportScope, undo);
   } catch (error) {
     for (const step of undo.reverse()) step();
