@@ -9,10 +9,37 @@
  * did not succeed, the AI call simply does not happen.
  */
 
+import { renderUserMessage } from "./userMessages.ts";
+
 export class IDSideError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = new.target.name;
+  }
+
+  /**
+   * A sentence to show the person who wrote the prompt, in plain words.
+   *
+   * `error.message` is written for a developer and may name rule ids, options
+   * or the cloud's detail; this is written for whoever typed the message a chat
+   * could not send: what happened, why, what to do. It never holds a value of
+   * the prompt, an identifier, a key, a field name, the cloud's detail or the
+   * label of an organization's own entry — only the class, a denial's `reason`
+   * and the kinds of content a block found decide it. `locale` is a language tag
+   * read by its first subtag, as a browser sends it: `"fr"`, `"fr-FR"`,
+   * `"fr_CA"` or `"FR"` is French, anything else English. It never throws.
+   *
+   * The words may change from one release to the next: show them, never branch
+   * on them — the class is what code branches on.
+   */
+  userMessage(locale: string = "en"): string {
+    const names: string[] = [];
+    for (let proto: unknown = Object.getPrototypeOf(this); proto !== null; proto = Object.getPrototypeOf(proto)) {
+      const name = SDK_CLASSES.get((proto as { constructor: unknown }).constructor);
+      if (name !== undefined) names.push(name);
+    }
+    const fields = this as { reason?: unknown; blocked?: unknown };
+    return renderUserMessage(names, locale, { reason: fields.reason, blocked: fields.blocked });
   }
 }
 
@@ -37,8 +64,10 @@ export class ConsentUnreachableError extends IDSideError {}
  *   Billing or compliance, not your app: it is not the same person you talk to,
  *   which is why it is not the same reason.
  * - `"policy_hold"` — the organization's policy cannot apply to this call (a
- *   provider without that setting, no basis declared), and the strainer blocks
- *   the call's provider when it is not compliant. Each strainer has one switch
+ *   provider, endpoint or model without that setting, or a prompt cleaning the
+ *   cloud could not verify), and the strainer blocks the call's provider when
+ *   it is not compliant. A basis nobody declared never holds a call on its own:
+ *   it is signed as a deviation. Each strainer has one switch
  *   per provider: a provider let through sends the call with the deviation
  *   signed in its certificate, a blocked one holds it. No option in your code
  *   lets a held call out: the provider, endpoint and model the call names, and
@@ -182,7 +211,13 @@ export class QuotaExceededError extends IDSideError {}
 /** Too many authorize requests in a short window (HTTP 429). Slow down and back off. */
 export class RateLimitedError extends IDSideError {}
 
-/** The cloud rejected the request payload as invalid (HTTP 422): an SDK/cloud contract mismatch. */
+/**
+ * The cloud rejected the request payload as invalid (HTTP 422). Either a value
+ * your code passed — the cloud's detail, appended to the message, names it — or
+ * an SDK/cloud contract mismatch, most likely a badly outdated SDK. Fix the
+ * value the detail names; otherwise upgrade the SDK, and report it if it
+ * persists.
+ */
 export class ContractError extends IDSideError {}
 
 /**
@@ -488,3 +523,44 @@ export class ActBindingMismatchError extends ActVerificationError {}
  * "could not check" is never "valid".
  */
 export class ActVerificationUnavailableError extends ActVerificationError {}
+
+/**
+ * Each class of this module under its own name, which a minifier cannot rename:
+ * what `userMessage()` reads to find the nearest class `user-messages.json` lists.
+ */
+const SDK_CLASSES = new Map<unknown, string>([
+  [IDSideError, "IDSideError"],
+  [ConsentUnreachableError, "ConsentUnreachableError"],
+  [ConsentDeniedError, "ConsentDeniedError"],
+  [CredentialRoutingError, "CredentialRoutingError"],
+  [MissingCredentialError, "MissingCredentialError"],
+  [AuthenticationError, "AuthenticationError"],
+  [BindingError, "BindingError"],
+  [InvalidBindingError, "InvalidBindingError"],
+  [BindingRequiredError, "BindingRequiredError"],
+  [ConsentRefreshRequiredError, "ConsentRefreshRequiredError"],
+  [QuotaExceededError, "QuotaExceededError"],
+  [RateLimitedError, "RateLimitedError"],
+  [ContractError, "ContractError"],
+  [ContentPolicyError, "ContentPolicyError"],
+  [ContentBlockedError, "ContentBlockedError"],
+  [ConsentTokenError, "ConsentTokenError"],
+  [MissingIdentityError, "MissingIdentityError"],
+  [ConflictingIdentityError, "ConflictingIdentityError"],
+  [UnsupportedProviderError, "UnsupportedProviderError"],
+  [UnenforcedCallError, "UnenforcedCallError"],
+  [ToolUseRefusedError, "ToolUseRefusedError"],
+  [UnenforceableOptionError, "UnenforceableOptionError"],
+  [ActVerificationError, "ActVerificationError"],
+  [ActMalformedError, "ActMalformedError"],
+  [ActAlgorithmError, "ActAlgorithmError"],
+  [ActTypeMismatchError, "ActTypeMismatchError"],
+  [ActKeyNotFoundError, "ActKeyNotFoundError"],
+  [ActPrivateKeyInKeySetError, "ActPrivateKeyInKeySetError"],
+  [ActSignatureError, "ActSignatureError"],
+  [ActExpiredError, "ActExpiredError"],
+  [ActNotYetValidError, "ActNotYetValidError"],
+  [ActIssuerError, "ActIssuerError"],
+  [ActBindingMismatchError, "ActBindingMismatchError"],
+  [ActVerificationUnavailableError, "ActVerificationUnavailableError"],
+]);

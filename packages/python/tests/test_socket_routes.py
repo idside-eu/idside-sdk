@@ -54,6 +54,10 @@ _EVENT = {
         "content": [{"type": "input_text", "text": _MARKER}],
     },
 }
+_SETUP_FR = (
+    "Votre message n'a pas été envoyé. Un réglage technique de cette application "
+    "manque ou est incorrect. Contactez l'équipe qui la gère."
+)
 #: Fictitious keys: nothing here leaves 127.0.0.1.
 _OPENAI_KEY = "sk-test-default"  # pragma: allowlist secret
 _GEMINI_KEY = "AIza-test-default"  # pragma: allowlist secret
@@ -459,6 +463,8 @@ def test_a_socket_route_is_refused_on_a_wrapped_client_and_still_works_unwrapped
     assert cloud.calls == [], f"{name}: a session is never authorized"
     assert "unwrapped" in str(caught.value).lower()
     assert "session" in str(caught.value)
+    # What a chat shows the person: a setting of the app, nothing of the route.
+    assert caught.value.user_message("fr-FR") == _SETUP_FR
 
     # The same route on a client nobody wrapped is untouched: no global patch.
     route.use(route.make(server.base))

@@ -348,6 +348,11 @@ blanket `except Exception` can swallow a consent stop
 twelve more for local token verification — when each fires and what to do about
 it.
 
+To tell the person who wrote the prompt, in a chat, show `error.user_message("en")`
+or `error.user_message("fr")` (a tag such as `"fr-FR"` gives French): a plain sentence saying what happened, why and
+what to do, never a value of the prompt or an identifier
+([how](./errors.md#showing-a-blocked-call-to-the-person-who-wrote-it)).
+
 ### When a call did not go out, and you need to know why
 
 The SDK writes to the standard `logging` module, on the `idside` logger, and

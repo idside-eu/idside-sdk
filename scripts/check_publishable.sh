@@ -79,7 +79,7 @@ TARBALL_FILES="$(tar -tzf "$TARBALL")"
 # Derived from the descriptors on disk, never listed by hand: a hardcoded list
 # would go stale the first time a provider is added, and the tarball would ship
 # without its descriptor while this check kept saying yes.
-NODE_ASSETS="dist/consent-options.json dist/content-rules.json dist/cleaning/cli.js dist/index.js dist/index.d.ts LICENSE NOTICE"
+NODE_ASSETS="dist/consent-options.json dist/content-rules.json dist/user-messages.json dist/cleaning/cli.js dist/index.js dist/index.d.ts LICENSE NOTICE"
 for descriptor in "$ROOT"/packages/descriptors/descriptors/*.json; do
   NODE_ASSETS="$NODE_ASSETS dist/providers/$(basename "$descriptor")"
 done
@@ -139,7 +139,7 @@ cat > smoke.mjs <<'SMOKE'
 import { wrap, loadDescriptors, catalogue, decidableOptions, disclosures,
          verifyAct, requestHash, HttpConsentClient, MissingIdentityError,
          ConflictingIdentityError, ActVerificationError, verifyClean,
-         contentPolicyDigest } from "@idside/sdk";
+         contentPolicyDigest, ContentBlockedError } from "@idside/sdk";
 
 const assert = (cond, msg) => { if (!cond) { console.error("FAIL:", msg); process.exit(1); } };
 
@@ -157,6 +157,9 @@ assert(!verifyClean({ messages: [{ content: "marie@example.com" }] }, cleaningPo
 assert(verifyClean({ messages: [{ content: "[EMAIL_1]" }] }, cleaningPolicy, { provider: "openai" }),
        "the cleaning engine changed a cleaned body");
 assert(contentPolicyDigest(cleaningPolicy).startsWith("sha256:"), "bad policy digest");
+// Reads dist/user-messages.json at load: the words a chat shows its user.
+assert(new ContentBlockedError({ credit_card: 1 }).userMessage("fr").includes("numéro de carte bancaire"),
+       "the user messages did not load");
 
 // Verification is reachable and fails closed.
 await verifyAct("not.a.token", { jwks: { keys: [] } }).then(
@@ -265,7 +268,7 @@ SDIST="$(ls dist/*.tar.gz)"
 pass "built $(basename "$WHEEL")"
 
 WHEEL_FILES="$(python3 -m zipfile -l "$WHEEL")"
-PY_ASSETS="idside/consent-options.json idside/content-rules.json idside/py.typed \
+PY_ASSETS="idside/consent-options.json idside/content-rules.json idside/user-messages.json idside/py.typed \
            dist-info/licenses/LICENSE dist-info/licenses/NOTICE"
 for descriptor in "$ROOT"/packages/descriptors/descriptors/*.json; do
   PY_ASSETS="$PY_ASSETS idside/providers/$(basename "$descriptor")"
@@ -348,6 +351,9 @@ _policy = {"schema": 1, "detectors": {"email": "mask"}}
 assert not idside.verify_clean({"messages": [{"content": "marie@example.com"}]}, _policy, provider="openai")
 assert idside.verify_clean({"messages": [{"content": "[EMAIL_1]"}]}, _policy, provider="openai")
 assert idside.content_policy_digest(_policy).startswith("sha256:")
+# Reads idside/user-messages.json at import: the words a chat shows its user.
+from idside.exceptions import ContentBlockedError as _Blocked
+assert "numéro de carte bancaire" in _Blocked({"credit_card": 1}).user_message("fr")
 # What help(idside) shows an installed consumer.
 assert "Patents: https://sdk.idside.eu/patents" in (idside.__doc__ or ""), "no patent marking"
 

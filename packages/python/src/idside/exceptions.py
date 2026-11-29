@@ -12,8 +12,32 @@ when authorization did not succeed, the AI call simply does not happen.
 
 from __future__ import annotations
 
+from idside._user_messages import user_message_for
 
-class IDSideError(Exception):
+
+class _ToldToThePerson:
+    """What every SDK error says to the person who wrote the prompt."""
+
+    def user_message(self, locale: str = "en") -> str:
+        """A sentence to show the person who wrote the prompt, in plain words.
+
+        ``str(error)`` is written for a developer and may name rule ids,
+        options or the cloud's detail; this is written for whoever typed the
+        message a chat could not send: what happened, why, what to do. It
+        never holds a value of the prompt, an identifier, a key, a field name,
+        the cloud's detail or the label of an organization's own entry — only
+        the class, a denial's ``reason`` and the kinds of content a block found
+        decide it. ``locale`` is a language tag read by its first subtag, as a
+        browser sends it: ``"fr"``, ``"fr-FR"``, ``"fr_CA"`` or ``"FR"`` is
+        French, anything else English. It never raises.
+
+        The words may change from one release to the next: show them, never
+        branch on them — the class is what code branches on.
+        """
+        return user_message_for(self, locale)
+
+
+class IDSideError(_ToldToThePerson, Exception):
     """Base class for all ID Side SDK errors."""
 
 
@@ -40,8 +64,10 @@ class ConsentDeniedError(IDSideError):
       stopped. Billing or compliance, not your app: it is not the same person
       you talk to, which is why it is not the same reason.
     - ``"policy_hold"`` — the organization's policy cannot apply to this call
-      (a provider without that setting, no basis declared), and the strainer
-      blocks the call's provider when it is not compliant. Each strainer has
+      (a provider, endpoint or model without that setting, or a prompt
+      cleaning the cloud could not verify), and the strainer blocks the call's
+      provider when it is not compliant. A basis nobody declared never holds a
+      call on its own: it is signed as a deviation. Each strainer has
       one switch per provider: a provider let through sends the call with the
       deviation signed in its certificate, a blocked one holds it. No option in
       your code lets a held call out: the provider, endpoint and model the
@@ -271,9 +297,12 @@ class RateLimitedError(IDSideError):
 class ContractError(IDSideError):
     """The cloud rejected the request payload as invalid (HTTP 422).
 
-    This indicates an SDK/cloud contract mismatch — most likely an SDK bug or
-    a badly outdated SDK, never something end users can trigger. What to do:
-    upgrade the ``idside`` package; if the error persists, report it at
+    Two causes answer the same way, and the cloud's detail, appended to the
+    message, tells them apart: a value your code passed (an identity the cloud
+    does not accept, say) — the detail names it — or an SDK/cloud contract
+    mismatch, most likely a badly outdated SDK or an SDK bug. What to do: if
+    the detail names a value your code passed, fix that value; otherwise
+    upgrade the ``idside`` package, and if the error persists, report it at
     https://github.com/idside-eu/idside-sdk/issues with the error message.
     """
 
@@ -493,7 +522,7 @@ class ConflictingIdentityError(IDSideError):
     """
 
 
-class UnenforcedCallError(BaseException):
+class UnenforcedCallError(_ToldToThePerson, BaseException):
     """A request was about to leave a wrapped client without consent enforcement.
 
     The SDK patches the endpoints its provider descriptor declares, and that can

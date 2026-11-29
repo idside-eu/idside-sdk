@@ -49,6 +49,22 @@ version number promises — and what it deliberately does not — is
   under the net like the other seven. On an earlier release of this SDK, a
   body-bearing call on it (`decisions.create()`) left a wrapped client unproven.
 
+### Added
+
+- **Every error says what happened to the person who wrote the prompt.**
+  `error.user_message(locale="en")` in Python, `error.userMessage(locale = "en")`
+  in Node: a plain sentence, in English or French, saying what happened, why
+  and what to do, ready to show in a chat instead of the developer message. A language tag as a
+  browser sends it is read by its first subtag (`"fr-FR"`, `"fr_CA"`, `"FR"`
+  are French); anything else gives English. A block names the kinds of
+  content found (*a bank card number*, *a term your organization has listed*),
+  never a value, a rule id or the label of an organization's own entry; a
+  denial follows its `reason`. On every `IDSideError`, and on Python's
+  `UnenforcedCallError`. The words live in one file bundled in both packages,
+  `user-messages.json`; `str(error)` / `error.message` are unchanged, and no
+  call behaves differently
+  ([errors](./docs/errors.md#showing-a-blocked-call-to-the-person-who-wrote-it)).
+
 ### Docs
 
 - **A verifier of your own pins `typ` to `act+jwt`** as well as `alg`, as

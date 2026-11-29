@@ -384,6 +384,11 @@ Side error sits in a chain of causes depends on the provider client, so search
 the chain for the first `IDSideError` rather than walk it to the end
 ([how](./errors.md#finding-it-in-a-chain-of-causes)).
 
+To tell the person who wrote the prompt, in a chat, show `error.userMessage("en")`
+or `error.userMessage("fr")` (a tag such as `"fr-FR"` gives French): a plain sentence saying what happened, why and
+what to do, never a value of the prompt or an identifier
+([how](./errors.md#showing-a-blocked-call-to-the-person-who-wrote-it)).
+
 ### When a call did not go out, and you need to know why
 
 The SDK journals through `util.debuglog`, Node's own channel. It writes nothing

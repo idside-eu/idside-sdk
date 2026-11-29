@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "note": "What each SDK error says to the person who wrote the prompt, in English and French, shared by both SDKs (bundled byte-identical) and read by user_message() / userMessage(). Written for someone who knows nothing of ID Side: what happened, why, what to do, in everyday words. Never a value of the prompt, an identifier, a key, a field name, the cloud's detail or the label of an organization's own entry: the only inputs are the error's class, a denial's reason and the rule ids a block reports. A locale is read by its first subtag (before - or _), ASCII letters lowercased, and must then be one of `locales`; anything else is `default_locale`. A class is resolved by walking its ancestry, most specific first, to the first one listed in `errors`; `messages.default` otherwise. These words may change from one release to the next: code branches on the class, never on them.",
+  "locales": ["en", "fr"],
+  "default_locale": "en",
+  "errors": {
+    "IDSideError": "default",
+    "ConsentUnreachableError": "unreachable",
+    "ConsentDeniedError": "denied",
+    "ToolUseRefusedError": "tools_refused",
+    "QuotaExceededError": "quota",
+    "RateLimitedError": "rate_limited",
+    "ContentBlockedError": "content_blocked",
+    "BindingError": "binding_invalid",
+    "InvalidBindingError": "binding_invalid",
+    "BindingRequiredError": "binding_required",
+    "ConsentRefreshRequiredError": "refresh",
+    "AuthenticationError": "setup",
+    "CredentialRoutingError": "setup",
+    "MissingCredentialError": "setup",
+    "UnenforceableOptionError": "setup",
+    "UnsupportedProviderError": "setup",
+    "MissingIdentityError": "setup",
+    "ConflictingIdentityError": "setup",
+    "ContractError": "setup",
+    "ConsentTokenError": "setup",
+    "ContentPolicyError": "setup",
+    "UnenforcedCallError": "setup",
+    "ActVerificationError": "verification"
+  },
+  "denied_reasons": {
+    "policy_hold": "denied_policy_hold",
+    "fraud_suspended": "denied_app_paused",
+    "organization_suspended": "denied_organization_paused"
+  },
+  "messages": {
+    "default": {
+      "en": "Your message was not sent because of a problem. Try again later. If it keeps happening, contact the team that runs this app.",
+      "fr": "Votre message n'a pas été envoyé à cause d'un problème. Réessayez plus tard. Si cela continue, contactez l'équipe qui gère cette application."
+    },
+    "unreachable": {
+      "en": "Your message was not sent. The service that checks it is not answering right now. Try again in a moment.",
+      "fr": "Votre message n'a pas été envoyé. Le service qui le vérifie ne répond pas pour le moment. Réessayez dans un instant."
+    },
+    "denied": {
+      "en": "Your message was not sent. This request is not allowed. Contact the team that runs this app.",
+      "fr": "Votre message n'a pas été envoyé. Cette demande n'est pas autorisée. Contactez l'équipe qui gère cette application."
+    },
+    "denied_policy_hold": {
+      "en": "Your message was not sent. Your organization does not allow this AI provider for this request. Contact your administrator.",
+      "fr": "Votre message n'a pas été envoyé. Votre organisation n'autorise pas ce fournisseur d'IA pour cette demande. Contactez votre administrateur."
+    },
+    "denied_app_paused": {
+      "en": "Your message was not sent. This AI feature is not available right now. Contact the team that runs this app.",
+      "fr": "Votre message n'a pas été envoyé. Cette fonction d'IA n'est pas disponible pour le moment. Contactez l'équipe qui gère cette application."
+    },
+    "denied_organization_paused": {
+      "en": "Your message was not sent. Your organization's access to this AI feature is paused. Contact your administrator.",
+      "fr": "Votre message n'a pas été envoyé. L'accès de votre organisation à cette fonction d'IA est suspendu. Contactez votre administrateur."
+    },
+    "tools_refused": {
+      "en": "Your message was not sent. This request lets the AI use tools to act on its own, which is not allowed here. Contact the team that runs this app.",
+      "fr": "Votre message n'a pas été envoyé. Cette demande laisse l'IA utiliser des outils pour agir seule, ce qui n'est pas autorisé ici. Contactez l'équipe qui gère cette application."
+    },
+    "quota": {
+      "en": "Your message was not sent. This AI feature has reached its usage limit for now. Contact the team that runs this app.",
+      "fr": "Votre message n'a pas été envoyé. Cette fonction d'IA a atteint sa limite d'utilisation pour le moment. Contactez l'équipe qui gère cette application."
+    },
+    "rate_limited": {
+      "en": "Your message was not sent. There are too many requests right now. Wait a moment, then try again.",
+      "fr": "Votre message n'a pas été envoyé. Il y a trop de demandes en ce moment. Attendez un instant, puis réessayez."
+    },
+    "binding_invalid": {
+      "en": "Your message was not sent. Your privacy choices need to be confirmed again. Open your privacy choices, confirm them, then send your message again.",
+      "fr": "Votre message n'a pas été envoyé. Vos choix de confidentialité doivent être confirmés à nouveau. Ouvrez vos choix de confidentialité, confirmez-les, puis renvoyez votre message."
+    },
+    "binding_required": {
+      "en": "Your message was not sent. You have not made your privacy choices yet. Make your choices, then send your message again.",
+      "fr": "Votre message n'a pas été envoyé. Vous n'avez pas encore fait vos choix de confidentialité. Faites vos choix, puis renvoyez votre message."
+    },
+    "refresh": {
+      "en": "Your message was not sent. This app has changed and needs your privacy choices again. Review your choices, then send your message again.",
+      "fr": "Votre message n'a pas été envoyé. Cette application a changé et a de nouveau besoin de vos choix de confidentialité. Revoyez vos choix, puis renvoyez votre message."
+    },
+    "setup": {
+      "en": "Your message was not sent. A technical setting of this app is missing or wrong. Contact the team that runs it.",
+      "fr": "Votre message n'a pas été envoyé. Un réglage technique de cette application manque ou est incorrect. Contactez l'équipe qui la gère."
+    },
+    "verification": {
+      "en": "This proof could not be checked. Do not rely on it.",
+      "fr": "Cette preuve n'a pas pu être vérifiée. Ne vous y fiez pas."
+    },
+    "content_too_large": {
+      "en": "Your message was not sent. It is too long or too complex to be checked. Shorten it, then send it again.",
+      "fr": "Votre message n'a pas été envoyé. Il est trop long ou trop complexe pour être vérifié. Raccourcissez-le, puis renvoyez-le."
+    }
+  },
+  "content_blocked": {
+    "note": "A block is told in four sentences: `lead`, `found` with {list} replaced by what was found, `why`, then one `remove` action. `size_limit` anywhere in the block is told by messages.content_too_large instead. Each rule id becomes its phrase in `rules`; every custom:<LABEL> becomes the one `custom` phrase, its counts added up; an id this file does not know becomes `other`. A phrase is plural when its count is above one. Phrases keep the order of the sorted rule ids; past `max_listed`, the first max_listed - 1 are named and `others` ends the list. `remove`: `attachments_one`/`attachments_other` when only attachments were found, `mixed` when attachments and something else were, `information_one` when one thing was found once, `information_other` otherwise.",
+    "max_listed": 3,
+    "en": {
+      "lead": "Your message was not sent.",
+      "found": "It contains {list}.",
+      "why": "Your organization does not allow this content to be sent to an AI.",
+      "and": "and",
+      "remove": {
+        "information_one": "Remove this information, then send your message again.",
+        "information_other": "Remove this information, then send your message again.",
+        "attachments_one": "Remove the attachment, then send your message again.",
+        "attachments_other": "Remove the attachments, then send your message again.",
+        "mixed": "Remove them, then send your message again."
+      }
+    },
+    "fr": {
+      "lead": "Votre message n'a pas été envoyé.",
+      "found": "Il contient {list}.",
+      "why": "Votre organisation n'autorise pas l'envoi de ce contenu à une IA.",
+      "and": "et",
+      "remove": {
+        "information_one": "Retirez cette information, puis renvoyez votre message.",
+        "information_other": "Retirez ces informations, puis renvoyez votre message.",
+        "attachments_one": "Retirez la pièce jointe, puis renvoyez votre message.",
+        "attachments_other": "Retirez les pièces jointes, puis renvoyez votre message.",
+        "mixed": "Retirez-les, puis renvoyez votre message."
+      }
+    },
+    "phrases": {
+      "custom": {
+        "en": {"one": "a term your organization has listed", "other": "terms your organization has listed"},
+        "fr": {"one": "un terme que votre organisation a listé", "other": "des termes que votre organisation a listés"}
+      },
+      "other": {
+        "en": {"one": "information your organization protects", "other": "information your organization protects"},
+        "fr": {"one": "une information que votre organisation protège", "other": "des informations que votre organisation protège"}
+      },
+      "others": {
+        "en": {"one": "other information your organization protects", "other": "other information your organization protects"},
+        "fr": {"one": "d'autres informations que votre organisation protège", "other": "d'autres informations que votre organisation protège"}
+      }
+    },
+    "rules": {
+      "attachments": {
+        "en": {"one": "an attachment", "other": "attachments"},
+        "fr": {"one": "une pièce jointe", "other": "des pièces jointes"}
+      },
+      "email": {
+        "en": {"one": "an email address", "other": "email addresses"},
+        "fr": {"one": "une adresse e-mail", "other": "des adresses e-mail"}
+      },
+      "phone": {
+        "en": {"one": "a phone number", "other": "phone numbers"},
+        "fr": {"one": "un numéro de téléphone", "other": "des numéros de téléphone"}
+      },
+      "ip_address": {
+        "en": {"one": "an IP address", "other": "IP addresses"},
+        "fr": {"one": "une adresse IP", "other": "des adresses IP"}
+      },
+      "mac_address": {
+        "en": {"one": "a MAC address", "other": "MAC addresses"},
+        "fr": {"one": "une adresse MAC", "other": "des adresses MAC"}
+      },
+      "credit_card": {
+        "en": {"one": "a bank card number", "other": "bank card numbers"},
+        "fr": {"one": "un numéro de carte bancaire", "other": "des numéros de carte bancaire"}
+      },
+      "iban": {
+        "en": {"one": "a bank account number (IBAN)", "other": "bank account numbers (IBAN)"},
+        "fr": {"one": "un numéro de compte bancaire (IBAN)", "other": "des numéros de compte bancaire (IBAN)"}
+      },
+      "bic": {
+        "en": {"one": "a bank code (BIC)", "other": "bank codes (BIC)"},
+        "fr": {"one": "un code de banque (BIC)", "other": "des codes de banque (BIC)"}
+      },
+      "fr_nir": {
+        "en": {"one": "a social security number", "other": "social security numbers"},
+        "fr": {"one": "un numéro de sécurité sociale", "other": "des numéros de sécurité sociale"}
+      },
+      "fr_siren": {
+        "en": {"one": "a company number (SIREN)", "other": "company numbers (SIREN)"},
+        "fr": {"one": "un numéro d'entreprise (SIREN)", "other": "des numéros d'entreprise (SIREN)"}
+      },
+      "fr_siret": {
+        "en": {"one": "a company site number (SIRET)", "other": "company site numbers (SIRET)"},
+        "fr": {"one": "un numéro d'établissement (SIRET)", "other": "des numéros d'établissement (SIRET)"}
+      },
+      "fr_vat": {
+        "en": {"one": "a VAT number", "other": "VAT numbers"},
+        "fr": {"one": "un numéro de TVA", "other": "des numéros de TVA"}
+      },
+      "fr_plate": {
+        "en": {"one": "a licence plate number", "other": "licence plate numbers"},
+        "fr": {"one": "un numéro d'immatriculation", "other": "des numéros d'immatriculation"}
+      },
+      "key_openai": {
+        "en": {"one": "an OpenAI access key", "other": "OpenAI access keys"},
+        "fr": {"one": "une clé d'accès OpenAI", "other": "des clés d'accès OpenAI"}
+      },
+      "key_anthropic": {
+        "en": {"one": "an Anthropic access key", "other": "Anthropic access keys"},
+        "fr": {"one": "une clé d'accès Anthropic", "other": "des clés d'accès Anthropic"}
+      },
+      "key_google": {
+        "en": {"one": "a Google access key", "other": "Google access keys"},
+        "fr": {"one": "une clé d'accès Google", "other": "des clés d'accès Google"}
+      },
+      "key_mistral": {
+        "en": {"one": "a Mistral access key", "other": "Mistral access keys"},
+        "fr": {"one": "une clé d'accès Mistral", "other": "des clés d'accès Mistral"}
+      },
+      "key_deepseek": {
+        "en": {"one": "a DeepSeek access key", "other": "DeepSeek access keys"},
+        "fr": {"one": "une clé d'accès DeepSeek", "other": "des clés d'accès DeepSeek"}
+      },
+      "key_idside": {
+        "en": {"one": "an ID Side secret key", "other": "ID Side secret keys"},
+        "fr": {"one": "une clé secrète ID Side", "other": "des clés secrètes ID Side"}
+      },
+      "key_aws": {
+        "en": {"one": "an AWS access key", "other": "AWS access keys"},
+        "fr": {"one": "une clé d'accès AWS", "other": "des clés d'accès AWS"}
+      },
+      "key_github": {
+        "en": {"one": "a GitHub access key", "other": "GitHub access keys"},
+        "fr": {"one": "une clé d'accès GitHub", "other": "des clés d'accès GitHub"}
+      },
+      "key_gitlab": {
+        "en": {"one": "a GitLab access key", "other": "GitLab access keys"},
+        "fr": {"one": "une clé d'accès GitLab", "other": "des clés d'accès GitLab"}
+      },
+      "key_slack": {
+        "en": {"one": "a Slack access key or secret link", "other": "Slack access keys or secret links"},
+        "fr": {"one": "une clé d'accès ou un lien secret Slack", "other": "des clés d'accès ou des liens secrets Slack"}
+      },
+      "key_stripe": {
+        "en": {"one": "a Stripe secret key", "other": "Stripe secret keys"},
+        "fr": {"one": "une clé secrète Stripe", "other": "des clés secrètes Stripe"}
+      },
+      "key_twilio": {
+        "en": {"one": "a Twilio access key", "other": "Twilio access keys"},
+        "fr": {"one": "une clé d'accès Twilio", "other": "des clés d'accès Twilio"}
+      },
+      "key_sendgrid": {
+        "en": {"one": "a SendGrid access key", "other": "SendGrid access keys"},
+        "fr": {"one": "une clé d'accès SendGrid", "other": "des clés d'accès SendGrid"}
+      },
+      "key_npm": {
+        "en": {"one": "an npm access key", "other": "npm access keys"},
+        "fr": {"one": "une clé d'accès npm", "other": "des clés d'accès npm"}
+      },
+      "key_pypi": {
+        "en": {"one": "a PyPI access key", "other": "PyPI access keys"},
+        "fr": {"one": "une clé d'accès PyPI", "other": "des clés d'accès PyPI"}
+      },
+      "key_azure": {
+        "en": {"one": "an Azure access key", "other": "Azure access keys"},
+        "fr": {"one": "une clé d'accès Azure", "other": "des clés d'accès Azure"}
+      },
+      "jwt": {
+        "en": {"one": "a sign-in token", "other": "sign-in tokens"},
+        "fr": {"one": "un jeton de connexion", "other": "des jetons de connexion"}
+      },
+      "bearer_token": {
+        "en": {"one": "an access token", "other": "access tokens"},
+        "fr": {"one": "un jeton d'accès", "other": "des jetons d'accès"}
+      },
+      "private_key": {
+        "en": {"one": "a private key", "other": "private keys"},
+        "fr": {"one": "une clé privée", "other": "des clés privées"}
+      },
+      "connection_string_password": {
+        "en": {"one": "a database password", "other": "database passwords"},
+        "fr": {"one": "un mot de passe de base de données", "other": "des mots de passe de base de données"}
+      },
+      "url_credentials": {
+        "en": {"one": "a password in a link", "other": "passwords in links"},
+        "fr": {"one": "un mot de passe dans un lien", "other": "des mots de passe dans des liens"}
+      },
+      "generic_secret": {
+        "en": {"one": "a password or secret", "other": "passwords or secrets"},
+        "fr": {"one": "un mot de passe ou un secret", "other": "des mots de passe ou des secrets"}
+      }
+    }
+  }
+}

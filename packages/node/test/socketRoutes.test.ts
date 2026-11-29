@@ -24,6 +24,10 @@ import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 import { HTTPClient, Mistral } from "@mistralai/mistralai";
 import { wrap } from "../src/consent.ts";
 import { UnenforcedCallError, UnsupportedProviderError } from "../src/exceptions.ts";
+
+const SETUP_FR =
+  "Votre message n'a pas été envoyé. Un réglage technique de cette application manque ou est incorrect. " +
+  "Contactez l'équipe qui la gère.";
 import type { ConsentClient, ConsentDecision } from "../src/transport.ts";
 import { closeSessions } from "../src/sockets.ts";
 import { selfSignedCertificate } from "./selfSignedCertificate.ts";
@@ -362,7 +366,11 @@ for (const [name, route] of Object.entries(ROUTES)) {
     await assert.rejects(
       route.use(wrapped as never),
       (error: unknown) =>
-        error instanceof UnenforcedCallError && /unwrapped/i.test(error.message) && error.message.includes("session"),
+        error instanceof UnenforcedCallError &&
+        /unwrapped/i.test(error.message) &&
+        error.message.includes("session") &&
+        // What a chat shows the person: a setting of the app, nothing of the route.
+        error.userMessage("fr-FR") === SETUP_FR,
     );
     await sleep(100); // anything sent would have reached the server by now
     assert.deepEqual(server.connections, [], "the wrapped client opened a session");
@@ -405,7 +413,10 @@ test("an openai client without the handshake hook is refused, and nothing stays 
   Object.defineProperty(raw, "_buildWebSocketHeaders", { value: undefined, configurable: true, writable: true });
   assert.throws(
     () => wrap(raw, { consentClient: cloud() }),
-    (error: unknown) => error instanceof UnsupportedProviderError && error.message.includes("upgrade `openai` to 7.46.0 or later"),
+    (error: unknown) =>
+      error instanceof UnsupportedProviderError &&
+      error.message.includes("upgrade `openai` to 7.46.0 or later") &&
+      error.userMessage("fr") === SETUP_FR,
   );
   assert.equal((raw as unknown as Record<string, unknown>)._buildWebSocketHeaders, undefined);
   assert.equal((raw as unknown as Record<string, unknown>).fetch, fetchBefore, "the transport guard was left installed");

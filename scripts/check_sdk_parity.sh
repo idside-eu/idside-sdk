@@ -961,4 +961,91 @@ else
   status=1
 fi
 
+echo
+echo "What each error says to the person who wrote the prompt (the same sentence, in both languages):"
+# A chat shows user_message() / userMessage() as it is, so two SDKs saying two
+# things is two products. The words come from one shared file, but each SDK
+# picks and assembles them itself — the class's nearest listed ancestor, a
+# denial's reason, a block's phrases, plurals, list and action — so both run the
+# same matrix, derived from that file rather than listed here: every error class
+# each package defines (the list is compared too), every reason the file names
+# and some it does not, every rule alone, once and twice, and blocks mixing
+# custom entries, attachments, the size limit and ids no release knows, under
+# every locale the file names and tags it reads by their first subtag (fr-FR,
+# fr_CA, FR) or refuses (fr;q=0.9, french, a leading blank or separator). Each case's developer
+# message is a trap the sentence must never echo; the unit tests in each
+# package check that, this compares the words themselves.
+user_cases=$(python3 - packages/descriptors/user-messages.json <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+rules = list(data["content_blocked"]["rules"])
+blocks = [{rule: n} for rule in rules for n in (1, 2)] + [
+    {}, {"size_limit": 1}, {"size_limit": 1, "email": 3}, {"key_newprovider": 1},
+    {"key_a": 1, "key_b": 1}, {"custom:PROJECT_ATLAS": 1},
+    {"custom:PROJECT_ATLAS": 1, "custom:CLIENT_X": 2}, {"custom:B": 1, "credit_card": 1},
+    {"attachments": 1, "email": 1}, {"attachments": 2, "custom:X": 1, "iban": 1},
+    {"email": 1, "phone": 1, "iban": 1, "jwt": 1}, {"phone": 2, "email": 1, "fr_nir": 1},
+    {"constructor": 1}, {"__proto__": 1}, {"toString": 2, "email": 1},
+]
+reasons = [*data["denied_reasons"], None, "insufficient_scope", "toString", "constructor"]
+locales = [*data["locales"], "de", "", "fr-FR", "fr_CA", "FR", "EN-gb", "fr;q=0.9",
+           "french", " fr", "-fr", "constructor", None]
+print(json.dumps({"blocks": blocks, "reasons": reasons, "locales": locales}))
+PY
+)
+trap_message='TRAP-sk_live_4f9h2m3 usr_marie_456 PROJECT_ATLAS extra_body'
+py=$(cd packages/python && uv run python -c "
+import inspect, json, sys
+from idside import exceptions
+from idside.exceptions import ConsentDeniedError, ContentBlockedError, IDSideError, MissingCredentialError, UnenforcedCallError
+
+cases, trap = json.loads(sys.argv[1]), sys.argv[2]
+def said(error, locale):
+    return error.user_message() if locale is None else error.user_message(locale)
+names = sorted(name for name, cls in inspect.getmembers(exceptions, inspect.isclass)
+               if cls.__module__ == exceptions.__name__ and (issubclass(cls, IDSideError) or cls is UnenforcedCallError))
+print('classes', ','.join(names))
+for name in names:
+    cls = getattr(exceptions, name)
+    if cls is ContentBlockedError: error = cls({'credit_card': 1})
+    elif cls is MissingCredentialError: error = cls(trap, posture='zero_retention', provider='openai')
+    else: error = cls(trap)
+    for locale in cases['locales']: print(name, json.dumps(locale), said(error, locale))
+for reason in cases['reasons']:
+    for locale in cases['locales']: print('denied', json.dumps(reason), json.dumps(locale), said(ConsentDeniedError(trap, reason=reason), locale))
+for blocked in cases['blocks']:
+    for locale in cases['locales']: print('blocked', json.dumps(blocked), json.dumps(locale), said(ContentBlockedError(blocked), locale))
+" "$user_cases" "$trap_message")
+nd=$(cd packages/node && node --experimental-strip-types -e "
+import * as exceptions from './src/exceptions.ts';
+const {ConsentDeniedError, ContentBlockedError, IDSideError, MissingCredentialError} = exceptions;
+const cases = JSON.parse(process.argv[1]), trap = process.argv[2];
+const said = (error, locale) => (locale === null ? error.userMessage() : error.userMessage(locale));
+const show = (value) => JSON.stringify(value, null, 1).replace(/\n */g, ' ').replace(/\{ /g, '{').replace(/ \}/g, '}').replace(/\[ /g, '[').replace(/ \]/g, ']');
+const names = Object.entries(exceptions)
+  .filter(([, cls]) => typeof cls === 'function' && (cls === IDSideError || cls.prototype instanceof IDSideError))
+  .map(([name]) => name).sort();
+console.log('classes', names.join(','));
+for (const name of names) {
+  const cls = exceptions[name];
+  const error = cls === ContentBlockedError ? new cls({credit_card: 1})
+    : cls === MissingCredentialError ? new cls(trap, {posture: 'zero_retention', provider: 'openai'})
+    : new cls(trap);
+  for (const locale of cases.locales) console.log(name, show(locale), said(error, locale));
+}
+for (const reason of cases.reasons) {
+  for (const locale of cases.locales) console.log('denied', show(reason), show(locale), said(new ConsentDeniedError(trap, {reason: reason ?? undefined}), locale));
+}
+for (const blocked of cases.blocks) {
+  for (const locale of cases.locales) console.log('blocked', show(blocked), show(locale), said(new ContentBlockedError(blocked), locale));
+}" "$user_cases" "$trap_message")
+if [ "$py" = "$nd" ]; then
+  echo "  ✅ $(echo "$py" | wc -l | tr -d ' ') sentences, word for word — for example:"
+  echo "$py" | grep -E '^(blocked \{"credit_card": 1\} "fr"|denied "policy_hold" "fr"|ConsentUnreachableError "fr") ' | sed 's/^/     /'
+else
+  echo "  ❌ DIVERGENCE"
+  diff <(echo "$py") <(echo "$nd") | sed 's/^/     /'
+  status=1
+fi
+
 exit "$status"

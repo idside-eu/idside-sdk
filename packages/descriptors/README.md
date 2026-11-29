@@ -38,6 +38,7 @@ the user; only `protective: true` lets a consent helper say `guaranteed`.
 ```
 descriptors/        canonical provider descriptors (openai.json, anthropic.json, ...)
 content-rules.json  the prompt-cleaning catalogue (rules, normalisation, limits)
+user-messages.json  what each SDK error says to the person who wrote the prompt
 schema/             JSON Schemas (2020-12): descriptors, content rules
 testdata/           cross-SDK test vectors (request-hash, ACT verification, cleaning)
 ```
@@ -242,6 +243,20 @@ states the rules and computes each verdict on its own; both SDKs hold every
 verdict, and the ID Side cloud reads the same file so that it never signs an
 entry an SDK would refuse (it may refuse more, never less). Regenerate with
 `python packages/descriptors/build_entry_vectors.py`.
+
+## User messages
+
+`user-messages.json` holds what `user_message()` / `userMessage()` say to the
+person who wrote the prompt, in English and French: one sentence per error
+class (a class takes its nearest listed ancestor's), one per denial `reason`,
+and for a blocked call the parts a sentence is built from — one everyday name
+per rule of `content-rules.json`, singular and plural, one for every custom
+entry whatever its label, one for an id the file does not know. Each SDK only
+picks and assembles them; `check_sdk_parity.sh` runs both on a matrix derived
+from this file and compares every sentence. A detector added to
+`content-rules.json` needs its name here, or the Python suite fails. The words
+never name a value, an identifier, a key or a field, and may change from one
+release to the next: nothing signed depends on them.
 
 ## ACT verification vectors
 

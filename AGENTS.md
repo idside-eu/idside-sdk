@@ -85,6 +85,15 @@
   monotonic clock: never one bound without the other.
   Dates are checked last, so a policy refused for them is one whose clock is out
   of step, and the message says so in the same words in both SDKs.
+- Every SDK error answers `user_message(locale)` / `userMessage(locale)`: a
+  sentence for the person who wrote the prompt, in English or French: the
+  locale's first subtag (before `-` or `_`), ASCII letters lowercased, must be
+  `en` or `fr` (`"fr-FR"`, `"fr_CA"` and `"FR"` are French), anything else is
+  English, written alike in both SDKs. Read from `packages/descriptors/user-messages.json`
+  (byte-identical copies in both SDKs). It reads only the class, a denial's
+  `reason` and a block's rule ids — never `str(error)`, a value, a posture or
+  a custom label — and never raises. A new error class or catalogue rule gets
+  its words there; `check_sdk_parity.sh` compares every sentence.
 - Keep Python/Node behavior and bundled descriptors aligned. Test real provider
   client objects with mocked networking; do not send live provider requests as
   an incidental part of a local test.

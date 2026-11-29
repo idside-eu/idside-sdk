@@ -1287,6 +1287,86 @@ a higher limit.
 Log the full message. It is the difference between "402" and knowing that the
 organization's monthly quota ran out, and where to raise it.
 
+## Showing a blocked call to the person who wrote it
+
+The message above is written for you: it names rule ids, options and the
+cloud's detail. Shown as it is in a chat, it is an error nobody understands.
+So every error also carries a sentence for the person who typed the prompt —
+what happened, why, and what to do — in plain words:
+
+| | Python | Node.js |
+| --- | --- | --- |
+| Method | `error.user_message(locale="en")` | `error.userMessage(locale = "en")` |
+| Languages | English or French, read from the tag's first subtag: `"fr"`, `"fr-FR"`, `"fr_CA"`, `"FR"` are French, anything else English | the same |
+| On | every `IDSideError`, and `UnenforcedCallError` | every `IDSideError` (`UnenforcedCallError` is one) |
+
+```text
+Your message was not sent. It contains a bank card number. Your organization
+does not allow this content to be sent to an AI. Remove this information, then
+send your message again.
+```
+
+```text
+Votre message n'a pas été envoyé. Votre organisation n'autorise pas ce
+fournisseur d'IA pour cette demande. Contactez votre administrateur.
+```
+
+What decides the sentence is the class, the `reason` of a
+[`ConsentDeniedError`](#consentdeniederror) (`policy_hold`, a suspension, or
+none), and for a [`ContentBlockedError`](#contentblockederror) the kinds of
+content in `blocked` — one everyday name per catalogue rule (*a bank card
+number*, *an email address*), plural when it was found more than once, and
+*a term your organization has listed* for every entry the organization added,
+whatever its label. Nothing else is read. The sentence never holds a value of
+the prompt, an identifier, a key, a field name, the cloud's detail or the label
+of an organization's own entry, so it is safe to show to anyone. Errors that
+the person cannot fix themselves — a missing credential, a refused option, a
+WebSocket session refused on a wrapped client, a key the cloud rejects — all
+say that a technical setting of the app is missing or wrong, and to contact
+the team that runs it. `str(error)` and
+`error.message` are unchanged.
+
+Pass the language tag you already have — `navigator.language`, an
+`Accept-Language` entry, the person's setting: its first subtag decides, so
+`"fr-FR"` gives French. In a chat, log the developer message for yourself and
+show the sentence to the person:
+
+```python
+from idside import IDSideError, UnenforcedCallError
+
+
+def reply(messages: list[dict], locale: str) -> str:
+    try:
+        answer = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+    except (IDSideError, UnenforcedCallError) as error:
+        logger.warning("AI call not made: %s", error)  # for you
+        return error.user_message(locale)  # for the person
+    return answer.choices[0].message.content
+```
+
+```ts
+import { findIDSideError } from "./errors.js"; // the helper above
+
+async function reply(messages: ChatMessage[], locale: string): Promise<string> {
+  try {
+    const answer = await client.chat.completions.create({ model: "gpt-4o-mini", messages });
+    return answer.choices[0].message.content ?? "";
+  } catch (error) {
+    const stop = findIDSideError(error); // openai-node may wrap it
+    if (stop === undefined) throw error; // the provider's or the network's
+    logger.warn(`AI call not made: ${stop.message}`); // for you
+    return stop.userMessage(locale); // for the person
+  }
+}
+```
+
+The words live in one file shared by both SDKs,
+[`user-messages.json`](../packages/descriptors/user-messages.json), so the two
+say the same sentence for the same refusal. They may get clearer from one
+release to the next: show them, and branch on the class, never on the words.
+Showing the sentence changes nothing about the call — it was not made, and no
+option lets it out.
+
 ## Next
 
 - [FAQ](./faq.md) — what happens if ID Side is down, quota exhaustion, latency
