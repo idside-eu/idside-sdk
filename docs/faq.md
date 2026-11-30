@@ -201,8 +201,9 @@ and what was forced on it* — verifiable.
 
 The quota counts the live certificates the organization's API keys obtain in a
 month. A call made with a test key, a call the policy holds and a call the SDK
-blocks count for nothing. A plan with no overage stops at its quota; a plan
-with overage bills the calls past its included volume instead of refusing them.
+blocks count for nothing. Every plan stops at its quota: calls are refused
+until the first of the next month, or until the organization moves to a larger
+plan.
 
 There is no silent degradation, and that is intentional: letting calls through
 unproven because a billing counter rolled over would produce exactly the

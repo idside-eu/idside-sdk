@@ -1,6 +1,6 @@
 # AI Consent Token (ACT) — Public specification (draft)
 
-> Status: **draft**. This specification is published openly and aims to become an
+> Status: **draft**. This specification is published openly and could become an
 > interoperable standard (submission envisaged as an IETF Internet-Draft or a W3C
 > Community Group proposal). ID Side is its reference implementation.
 >

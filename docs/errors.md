@@ -540,9 +540,9 @@ the problem `type` against a closed list, as for the
 
 ## `QuotaExceededError`
 
-**The organization's monthly quota of live certificates is exhausted**, on a
-plan with no overage (HTTP 402). AI calls through the SDK stop until quota is
-available again.
+**The organization's monthly quota of live certificates is exhausted** (HTTP
+402). Every plan stops at its quota: AI calls through the SDK stop until the
+first of the next month, or until the organization moves to a larger plan.
 
 There is deliberately **no silent degradation**: the SDK will not let calls
 through unproven because you ran out of quota. See the
@@ -1280,8 +1280,8 @@ message:
 ID Side plan quota exceeded (HTTP 402). Upgrade the plan or wait for the quota
 window to reset; the AI call was not made. Cloud says: Quota exceeded; Monthly
 live proof quota reached for this organization. No call was authorized. Move to
-a paid plan at https://idside.eu/pricing, or contact contact@idside.eu to request
-a higher limit.
+a higher plan at https://idside.eu/pricing, or contact contact@idside.eu to
+request a higher limit.
 ```
 
 Log the full message. It is the difference between "402" and knowing that the

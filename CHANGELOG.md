@@ -14,7 +14,14 @@ version number promises — and what it deliberately does not — is
 
 ## [Unreleased]
 
-Nothing yet.
+### Docs
+
+- **Every plan stops at its quota.** `QuotaExceededError` (HTTP 402) is no
+  longer a free-plan answer only: the service no longer bills calls past a
+  plan's included volume, it refuses them until the first of the next month or
+  a move to a larger plan. Nothing changes in the SDK.
+- The ACT specification says the format "could become" an interoperable
+  standard.
 
 ## [0.1.0.dev5] — 2026-11-30
 
