@@ -65,9 +65,9 @@
     "@anthropic-ai/sdk": "^1.8.0",
     "@google/genai": "^3.6.1",
     "@mistralai/mistralai": "^3.5.0",
-    "@types/node": "^22.10.2",
+    "@types/node": "^26.6.11",
     "openai": "^7.55.0",
-    "typescript": "^5.7.2",
+    "typescript": "^7.0.2",
     "ws": "^8.21.1"
   }
 }
