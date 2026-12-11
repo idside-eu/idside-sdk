@@ -14,6 +14,14 @@ version number promises — and what it deliberately does not — is
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.0.dev6] — 2026-12-11
+
+**Upgrade if you wrap a Gemini client**, so that a refusal of conversation
+storage is applied, or if you use the Node SDK, which followed a redirect from
+the ID Side cloud. Nothing to change in your code.
+
 ### Added
 
 - **Gemini: a refusal of conversation storage is now applied, as
@@ -1160,6 +1168,8 @@ to discover them:
 
 ## Release history
 
+- `0.1.0.dev6` / `0.1.0-dev.6` — 2026-12-11, Gemini `store: false` for a
+  client that can carry it, and no redirect from the ID Side cloud followed.
 - `0.1.0.dev5` / `0.1.0-dev.5` — 2026-11-30, WebSocket sessions refused on a
   consent-enforced client, and a sentence to show the person who wrote a prompt.
 - `0.1.0.dev4` / `0.1.0-dev.4` — 2026-11-26, prompt cleaning on every enforced
@@ -1172,7 +1182,9 @@ to discover them:
   `request_hash()`.
 - `0.1.0.dev0` / `0.1.0-dev.0` — 2026-11-11, the first pre-release.
 
-[Unreleased]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev4...HEAD
+[Unreleased]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev6...HEAD
+[0.1.0.dev6]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev5...v0.1.0.dev6
+[0.1.0.dev5]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev4...v0.1.0.dev5
 [0.1.0.dev4]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev3...v0.1.0.dev4
 [0.1.0.dev3]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev2...v0.1.0.dev3
 [0.1.0.dev2]: https://github.com/idside-eu/idside-sdk/compare/v0.1.0.dev1...v0.1.0.dev2

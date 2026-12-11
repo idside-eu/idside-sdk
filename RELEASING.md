@@ -188,12 +188,12 @@ One version number, both packages, one tag. In order:
    the CLI (or the equivalent REST API) to name the tag explicitly:
 
    ```bash
-   gh workflow run publish.yml --ref v0.1.0.dev5 \
-     -f version=0.1.0.dev5 -f packages=both -f npm_tag=next -f confirm=publish
+   gh workflow run publish.yml --ref v0.1.0.dev6 \
+     -f version=0.1.0.dev6 -f packages=both -f npm_tag=next -f confirm=publish
    ```
 
    The tag and `version` input use the PEP 440 spelling, for example
-   `v0.1.0.dev5` and `0.1.0.dev5`. The workflow verifies the tag and manifest
+   `v0.1.0.dev6` and `0.1.0.dev6`. The workflow verifies the tag and manifest
    versions, then invokes the complete CI matrix from that same commit before
    building release artifacts. Protect release tags against replacement/deletion
    and restrict the `npm`/`pypi` environments to release tags in repository
@@ -233,7 +233,7 @@ One version number, both packages, one tag. In order:
    move by itself):
 
    ```bash
-   npm dist-tag add @idside/sdk@<version> latest   # e.g. 0.1.0-dev.5; 2FA code
+   npm dist-tag add @idside/sdk@<version> latest   # e.g. 0.1.0-dev.6; 2FA code
    ```
 
    From the first stable release on, skip this: `latest` is the stable line, and
@@ -241,6 +241,12 @@ One version number, both packages, one tag. In order:
 9. **Verify from the registries** — §4.
 10. **Write the GitHub release** from the CHANGELOG section, pointing at the
     tag.
+11. **Update the integration dossier on the website.** The public page
+    <https://sdk.idside.eu/sdk/integration-dossier>, and the PDF downloaded
+    from it, name the SDK version they describe and quote what it sends (the
+    `User-Agent`, the pinned version, the authorize request's fields). Nothing
+    in this repository renders that page, so no check here sees it go stale:
+    after every release, bring it to the version just published.
 
 ## 3. In which order the two packages go out
 

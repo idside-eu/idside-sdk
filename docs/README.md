@@ -67,8 +67,8 @@ Pre-release, under active development.
 
 - The Python and Node.js SDKs are implemented and tested — enforcement
   (`consent.wrap()`) and offline certificate verification (`verify_act()` /
-  `verifyAct()`). Both are published as pre-releases: `idside` `0.1.0.dev5` on
-  PyPI and `@idside/sdk` `0.1.0-dev.5` on npm, under the `latest` and `next`
+  `verifyAct()`). Both are published as pre-releases: `idside` `0.1.0.dev6` on
+  PyPI and `@idside/sdk` `0.1.0-dev.6` on npm, under the `latest` and `next`
   dist-tags.
   Install them with `pip install idside` and `npm install @idside/sdk`: the SDK
   wraps the provider client you already use and does not replace it. Starting
