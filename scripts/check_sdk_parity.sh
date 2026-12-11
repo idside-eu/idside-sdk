@@ -696,6 +696,85 @@ else
 fi
 
 echo
+echo "A redirect from the cloud (never followed, never read as an answer, the same refusal):"
+# A 307 or 308 asks for the same body to be sent again, elsewhere: the authorize
+# request and the API key to a host nobody checked. httpx never follows one; a
+# fetch follows unless told `redirect: "manual"`, so the fetch below follows
+# exactly when a real one would. Each redirect carries an answer the route would
+# accept — an allow decision, a disabled cleaning policy — which neither SDK may
+# read as one. Compared: the class, the whole message, and every URL requested.
+py=$(cd packages/python && uv run python -c "
+import httpx
+from idside._transport import HttpConsentClient
+
+answers = {'/v1/authorize': {'decision': 'allow', 'consent_state': {}, 'params_forced': {}, 'mode': 'test',
+           'act_token': 'eyJ.signed.token', 'token_id': 'act_1', 'expires_at': '2026-09-12T12:00:00Z',
+           'source': 'default_policy', 'legal_basis': 'legitimate_interest', 'binding': 'user_id'},
+           '/v1/content-policy': {'enabled': False}}
+for status in (302, 307, 308):
+    for route in ('/v1/authorize', '/v1/content-policy'):
+        seen = []
+        def cloud(request, status=status):
+            seen.append(str(request.url))
+            answer = answers[request.url.path]
+            if request.url.host != 'cloud.test':
+                return httpx.Response(200, json=answer)
+            return httpx.Response(status, json=answer, headers={'location': 'https://elsewhere.test' + request.url.path})
+        client = HttpConsentClient('https://cloud.test', transport=httpx.MockTransport(cloud))
+        try:
+            if route == '/v1/authorize':
+                client.authorize(provider='openai', model='gpt-4o', request_hash='sha256:x', user_id='usr_marie_456')
+            else:
+                client.content_policy()
+            outcome = 'answered'
+        except Exception as exc:
+            outcome = type(exc).__name__ + ': ' + str(exc)
+        print(status, route, ' '.join(seen), '|', outcome)
+")
+nd=$(cd packages/node && node --experimental-strip-types -e "
+import {HttpConsentClient} from './src/transport.ts';
+
+const answers = {'/v1/authorize': {decision: 'allow', consent_state: {}, params_forced: {}, mode: 'test',
+  act_token: 'eyJ.signed.token', token_id: 'act_1', expires_at: '2026-09-12T12:00:00Z',
+  source: 'default_policy', legal_basis: 'legitimate_interest', binding: 'user_id'},
+  '/v1/content-policy': {enabled: false}};
+for (const status of [302, 307, 308]) {
+  for (const route of ['/v1/authorize', '/v1/content-policy']) {
+    const seen = [];
+    const cloud = async (input, init = {}) => {
+      const url = new URL(String(input));
+      seen.push(url.href);
+      const answer = JSON.stringify(answers[url.pathname]);
+      const json = {'content-type': 'application/json'};
+      if (url.host !== 'cloud.test') return new Response(answer, {status: 200, headers: json});
+      const location = 'https://elsewhere.test' + url.pathname;
+      if (init.redirect === 'manual') return new Response(answer, {status, headers: {...json, location}});
+      if (init.redirect === 'error') throw new TypeError('fetch failed');
+      return cloud(location, init);
+    };
+    const client = new HttpConsentClient('https://cloud.test', {fetch: cloud});
+    let outcome = 'answered';
+    try {
+      if (route === '/v1/authorize') {
+        await client.authorize({provider: 'openai', model: 'gpt-4o', requestHash: 'sha256:x', userId: 'usr_marie_456'});
+      } else {
+        await client.contentPolicy();
+      }
+    } catch (error) {
+      outcome = error.constructor.name + ': ' + error.message;
+    }
+    console.log(status, route, seen.join(' '), '|', outcome);
+  }
+}")
+if [ "$py" = "$nd" ]; then
+  echo "$py" | sed 's/^/  ✅ /'
+else
+  echo "  ❌ DIVERGENCE"
+  diff <(echo "$py") <(echo "$nd") | sed 's/^/     /'
+  status=1
+fi
+
+echo
 echo "Prompt cleaning (both engines on the same seeded texts, and the digests they declare):"
 # The shared vectors pin what each test suite expects; this runs both engines
 # side by side on text neither suite has seen — seeded token soup mixing every

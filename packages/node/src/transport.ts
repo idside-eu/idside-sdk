@@ -684,6 +684,7 @@ export class HttpConsentClient implements ConsentClient {
           ...(report.model !== undefined ? { model: report.model } : {}),
         }),
         signal: controller.signal,
+        redirect: "manual", // see #post
       });
     } catch {
       // best effort, by contract
@@ -710,7 +711,12 @@ export class HttpConsentClient implements ConsentClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
     try {
-      const response = await doFetch(this.#baseUrl + path, { method: "GET", headers, signal: controller.signal });
+      const response = await doFetch(this.#baseUrl + path, {
+        method: "GET",
+        headers,
+        signal: controller.signal,
+        redirect: "manual", // see #post
+      });
       const body = await response.arrayBuffer();
       // A status that carries no body (204, 304) refuses one, even empty.
       return new Response(body.byteLength > 0 ? body : null, { status: response.status, headers: response.headers });
@@ -744,6 +750,10 @@ export class HttpConsentClient implements ConsentClient {
         headers,
         body: payload,
         signal: controller.signal,
+        // Never followed: a 307/308 would resend this body, API key included,
+        // to a host nobody checked. The 3xx comes back as the response and
+        // fails closed as the status it is, as in Python (httpx never follows).
+        redirect: "manual",
       });
     } catch (cause) {
       // No retry: authorize is not safely idempotent. A request that reached the
@@ -975,6 +985,9 @@ function credentialPosture(value: unknown): string | undefined {
 async function problemBody(
   response: Response,
 ): Promise<Record<string, unknown>> {
+  // A redirect's body is never read: whoever answered it is not the cloud, and
+  // its words would be quoted as the cloud's.
+  if (response.status < 400) return {};
   try {
     const data = await response.json();
     return data !== null && typeof data === "object" && !Array.isArray(data)

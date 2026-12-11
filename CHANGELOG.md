@@ -52,6 +52,20 @@ version number promises — and what it deliberately does not — is
   `ConsentTokenError` before anything is sent to Google. A forced parameter
   the descriptor does not mark `requires: "declared"` is applied as it always
   was.
+- **A redirect from the ID Side cloud is refused, never followed, in both
+  SDKs.** The Node SDK's requests to `/v1/authorize`, `/v1/content-policy`
+  (and its key set) and `/v1/content-events` left with `fetch`'s default,
+  which follows a `307` or `308` and sends the same body to wherever
+  `Location` points — and the API key with it, unless the `fetch` in use drops
+  `Authorization` when the origin changes, as Node's own does. They now say
+  `redirect: "manual"`. The Python SDK
+  never followed one, but read a `3xx` whose body was a well-formed answer as
+  that answer. On every route both SDKs now raise `ConsentUnreachableError`
+  with the status (`Could not verify consent (HTTP 307)…`, or the policy's
+  `could not be fetched (HTTP 307)…`) and never quote the redirect's body as
+  the cloud's words, so a redirected policy route is an
+  unreachable cloud — a policy held and still valid is used — where Python
+  used to raise `ContentPolicyError`.
 
 ### Docs
 

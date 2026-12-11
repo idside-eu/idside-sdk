@@ -221,7 +221,13 @@ _TOOL_CONSTRAINTS = frozenset({"refuse", "strip"})
 
 
 def _problem_body(response: httpx.Response) -> dict[str, Any]:
-    """Best-effort parse of an RFC 9457 problem+json body; ``{}`` if unusable."""
+    """Best-effort parse of an RFC 9457 problem+json body; ``{}`` if unusable.
+
+    A redirect's body is never read: whoever answered it is not the cloud, and
+    its words would be quoted as the cloud's.
+    """
+    if response.status_code < httpx.codes.BAD_REQUEST:
+        return {}
     try:
         data = response.json()
     except ValueError:
@@ -603,7 +609,10 @@ def _decision_from(
     must carry, decided by the request (:func:`_binding_for`).
     """
     status = response.status_code
-    if status >= httpx.codes.BAD_REQUEST:
+    # A redirect is not an answer: the client never follows one (it would
+    # resend the request to a host nobody checked), and the body that came
+    # with it is not the cloud's decision.
+    if status >= httpx.codes.MULTIPLE_CHOICES:
         _raise_for_status(status, response, origin_hint)
 
     # Defensive validation: a 200 the SDK cannot fully parse is treated as
@@ -765,7 +774,7 @@ def _policy_json(response: httpx.Response, origin_hint: str) -> Any:
     that may be answering well.
     """
     status = response.status_code
-    if status >= httpx.codes.BAD_REQUEST:
+    if status >= httpx.codes.MULTIPLE_CHOICES:  # a redirect is not an answer
         _raise_for_status(
             status,
             response,
@@ -837,6 +846,9 @@ class HttpConsentClient:
             timeout=timeout if timeout is not None else _DEFAULT_TIMEOUT,
             transport=transport,
             headers=headers,
+            # Never followed: a 307/308 would resend the request, API key
+            # included, to a host nobody checked.
+            follow_redirects=False,
         )
         self._policy = _policy.PolicyCache()
         # One fetch of the policy (and of the key set it needs) in flight at a
@@ -1083,6 +1095,9 @@ class AsyncHttpConsentClient:
             timeout=timeout if timeout is not None else _DEFAULT_TIMEOUT,
             transport=transport,
             headers=headers,
+            # Never followed: a 307/308 would resend the request, API key
+            # included, to a host nobody checked.
+            follow_redirects=False,
         )
         self._policy = _policy.PolicyCache()
         # The fetch in flight, as a task of the loop that started it.

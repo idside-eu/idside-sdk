@@ -26,7 +26,7 @@ import { IDSideError, ConsentDeniedError } from "@idside/sdk"; // Node.js
 
 | Error | Trigger | Retry? | Fix |
 | --- | --- | --- | --- |
-| [`ConsentUnreachableError`](#consentunreachableerror) | network failure, timeout, 5xx, undetermined 4xx, unparseable 200 | later, with backoff | usually nothing — it is an outage |
+| [`ConsentUnreachableError`](#consentunreachableerror) | network failure, timeout, 5xx, undetermined 4xx, a redirect, unparseable 200 | later, with backoff | usually nothing — it is an outage |
 | [`ConsentDeniedError`](#consentdeniederror) | HTTP 403 — the usage is refused | no | surface the denial in your product |
 | [`AuthenticationError`](#authenticationerror) | HTTP 401 — the API key is refused | no | fix the key |
 | [`InvalidBindingError`](#invalidbindingerror) | HTTP 401 `ubt_invalid` — the visitor's UBT did not verify: expired, issued for another application, altered, or not a UBT at all | with a new UBT | discard the stored UBT; the widget issues a new one |
@@ -174,6 +174,10 @@ Raised when:
 - it times out — 5 seconds in both SDKs, and configurable in both;
 - the cloud answers `5xx`;
 - the cloud answers a `4xx` that is not one of the qualified ones below;
+- the cloud answers a redirect (`3xx`), on any route: neither SDK follows one
+  (it would send the request again to a host nobody checked, and the API key
+  with it under an HTTP client that keeps `Authorization` across origins),
+  and whatever body came with it is not read as the answer;
 - the cloud answers `200` with a body that is not JSON, is not a JSON object,
   or lacks any of `decision`, `consent_state`, `source`, `legal_basis`, `binding`,
   `params_forced`, `mode`, `act_token`, `token_id` and `expires_at`;
