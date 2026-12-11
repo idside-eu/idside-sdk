@@ -656,3 +656,25 @@ for (const [label, answer] of [
     }
   });
 }
+
+test("a forced parameter a Gemini call did not declare is journalled as refused", async () => {
+  // Vertex AI mode declares nothing, so a cloud forcing `store` there is
+  // answered with a refusal before Google, and the journal says so.
+  const { GoogleGenAI } = await import("@google/genai");
+  const sent: unknown[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown) => (sent.push(input), new Response("{}"))) as typeof fetch;
+  try {
+    const client = wrap(new GoogleGenAI({ vertexai: true, apiKey: API_KEY }), {
+      consentClient: fakeConsentClient(),
+    });
+    const written = await journalOfFailure(() =>
+      client.models.generateContent({ model: "gemini-2.5-flash", contents: PROMPT, user_id: USER_ID }),
+    );
+    assert.match(written, /refused call_site=models\.generate_content error=ConsentTokenError/);
+    assert.ok(!written.includes(PROMPT));
+    assert.equal(sent.length, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

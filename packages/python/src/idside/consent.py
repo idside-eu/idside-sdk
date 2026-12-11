@@ -38,6 +38,7 @@ from idside.adapters._call_options import (
 )
 from idside.adapters.base import ProviderAdapter
 from idside.exceptions import (
+    ConsentTokenError,
     ContentBlockedError,
     CredentialRoutingError,
     MissingCredentialError,
@@ -617,6 +618,12 @@ def _wrap(
         else _guard_routed_clients(routed, descriptor, undo)
     )
 
+    # A fact about the clients and their library, read once: never an option.
+    carriable = (
+        _carriable(resolved_adapter, client, credentials)
+        if _hears_declarations(resolved_client.authorize)
+        else frozenset()
+    )
     for original, (target, method_name, site) in zip(methods, call_sites, strict=True):
         if getattr(original, _ENFORCED_MARKER, False):
             continue  # already enforced: wrap() is idempotent
@@ -628,6 +635,7 @@ def _wrap(
             site.resuming_params,
             transport_scope,
             route_scopes,
+            tuple(sorted(site.declarable_params & carriable)),
         )
         wrapped = _wrapper_for(
             original,
@@ -1061,6 +1069,55 @@ def _takes_call_site(apply_constraints: Callable[..., Any]) -> bool:
     )
 
 
+def _hears_declarations(authorize: Callable[..., Any]) -> bool:
+    """Whether a consent client's ``authorize`` accepts ``declared_params``.
+
+    The field was added after ``consent_client=`` stand-ins were documented
+    with a fixed signature. Passing it to one of those would raise
+    ``TypeError`` on every call of a client that can carry something. Such a
+    stand-in is told nothing — which is what "cannot carry it" means to the
+    cloud — and a parameter it forces anyway is refused like any other forced
+    without being declared.
+    """
+    try:
+        parameters = inspect.signature(authorize).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        parameter.name == "declared_params"
+        or parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters
+    )
+
+
+def _carriable(
+    adapter: ProviderAdapter, client: Any, credentials: Mapping[str, Any] | None
+) -> frozenset[str]:
+    """What every client a call may leave on can carry.
+
+    A call is declared before the cloud names its posture, and a posture may
+    send it on a client named in ``credentials``: a parameter one of them
+    cannot carry would be forced there after the proof was signed. So the
+    declaration holds for the wrapped client and for each of them, or is not
+    made. A bare identifier only adds a header to a call ``client`` sends.
+    """
+    carried = adapter.carriable_params(client)
+    alternatives = credentials.values() if isinstance(credentials, Mapping) else ()
+    for alternative in alternatives:
+        if not isinstance(alternative, str):
+            carried &= adapter.carriable_params(alternative)
+    return carried
+
+
+_UNDECLARED = (
+    "The ID Side cloud forced {names} on this '{provider}' call, which this "
+    "client did not declare it can carry (a provider library older than the "
+    "parameter, or a mode of the provider's API that refuses it). The AI call "
+    "was not made: a parameter that cannot be applied is not one the SDK may "
+    "drop, nor one to send to a provider that would refuse it."
+)
+
+
 def _assert_routed(
     adapter: ProviderAdapter, kwargs: dict[str, Any], headers: dict[str, str]
 ) -> None:
@@ -1221,6 +1278,8 @@ class _Enforcer:
     __slots__ = (
         "adapter",
         "call_site",
+        "declarable_params",
+        "declared_params",
         "passes_call_site",
         "resuming_params",
         "route_key",
@@ -1238,9 +1297,17 @@ class _Enforcer:
         resuming_params: tuple[str, ...] = (),
         transport_scope: object | None = None,
         route_scopes: Mapping[str, object] | None = None,
+        declared_params: tuple[str, ...] = (),
     ) -> None:
         self.adapter = adapter
         self.call_site = call_site
+        site = adapter.descriptor.call_site(call_site)
+        # What the cloud may force on this endpoint only once declared, and
+        # what this client declares of it: read once, at wrap().
+        self.declarable_params = (
+            site.declarable_params if site is not None else frozenset()
+        )
+        self.declared_params = declared_params
         # Read once: the adapter is fixed for the life of this wrapper, and
         # `inspect.signature` on every AI call is work repeated for nothing.
         self.passes_call_site = _takes_call_site(adapter.apply_constraints)
@@ -1403,6 +1470,10 @@ class _Enforcer:
                 self.router.postures if self.router is not None else ()
             ),
         }
+        # Only when there is something to declare, so every other call asks
+        # with exactly the arguments it always asked with.
+        if self.declared_params:
+            authorize_kwargs["declared_params"] = list(self.declared_params)
         return authorize_kwargs, remaining
 
     def prepare(
@@ -1580,6 +1651,31 @@ class _Enforcer:
             error=type(exc).__name__,
         )
 
+    def refuse_undeclared(self, params_forced: Mapping[str, Any]) -> None:
+        """Refuse a forced parameter this call should have declared and did not.
+
+        The cloud forces a ``requires: "declared"`` parameter only on a call
+        that declared it. Forced anyway — by a cloud that did not read the
+        declaration, or a stand-in that ignores it — it would fail inside the
+        provider's library after the proof was signed (an older google-genai
+        refuses the config, Vertex AI mode refuses the field), or be dropped
+        silently by a library that converts the config by allowlist. Stopped
+        here instead, before anything leaves. A forced name the descriptor does
+        not mark this way is applied as it always was.
+        """
+        undeclared = sorted(
+            name
+            for name in params_forced
+            if name in self.declarable_params and name not in self.declared_params
+        )
+        if undeclared:
+            raise ConsentTokenError(
+                _UNDECLARED.format(
+                    names=", ".join(f"'{name}'" for name in undeclared),
+                    provider=self.adapter.name,
+                )
+            )
+
     def finish(
         self, kwargs: dict[str, Any], decision: ConsentDecision
     ) -> tuple[Callable[..., Any] | None, dict[str, Any]]:
@@ -1592,6 +1688,7 @@ class _Enforcer:
         """
         adapter = self.adapter
         try:
+            self.refuse_undeclared(decision.params_forced)
             # Constraints first: a refused call must not be dressed with a token
             # and forced parameters on its way to being rejected.
             allowed_kwargs = (

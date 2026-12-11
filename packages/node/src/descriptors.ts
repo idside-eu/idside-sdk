@@ -77,6 +77,15 @@ export interface CallSite {
   readonly forceableParams: readonly string[];
   /** Every argument of THIS endpoint that can hand the model a tool, besides the provider-wide `toolsParam`. */
   readonly toolFields: readonly ToolField[];
+  /**
+   * The parameters the cloud forces on this endpoint only for a client that
+   * declared it can carry them (`requires: "declared"` in the descriptor's
+   * `enforcement`), sorted. Which of them a wrapped client declares is read
+   * off the client by its adapter (`carriableParams()`), never chosen by the
+   * developer; one forced without being declared stops the call before the
+   * provider is reached.
+   */
+  readonly declarableParams: readonly string[];
 }
 
 // A call site may also declare `resuming_params` — the arguments that mean a
@@ -203,7 +212,13 @@ interface RawCallSite {
   note?: string;
 }
 
-interface RawDescriptor {
+interface RawEnforcedParam {
+  name: string;
+  call_sites?: string[];
+  requires?: string;
+}
+
+export interface RawDescriptor {
   descriptor_version?: string;
   name: string;
   client_module: string;
@@ -230,7 +245,25 @@ interface RawDescriptor {
     attachment_keys?: string[];
     attachment_objects?: Record<string, string[]>;
   };
+  enforcement?: Record<string, { params?: RawEnforcedParam[] }>;
   notes?: string;
+}
+
+/**
+ * The `requires: "declared"` parameters of `enforcement` on one call site.
+ *
+ * A parameter that names no `call_sites` applies to every site. The rest of an
+ * entry (`when`, `value`) is the cloud's to read: what to force, and when, is
+ * never decided here.
+ */
+export function declarableOn(raw: RawDescriptor, siteId: string): string[] {
+  const names = new Set<string>();
+  for (const entry of Object.values(raw.enforcement ?? {})) {
+    for (const param of entry.params ?? []) {
+      if (param.requires === "declared" && (param.call_sites ?? [siteId]).includes(siteId)) names.add(param.name);
+    }
+  }
+  return [...names].sort();
 }
 
 /**
@@ -284,6 +317,7 @@ function fromRaw(raw: RawDescriptor): ProviderDescriptor {
       aliases: site.aliases ?? [],
       forceableParams: site.forceable_params ?? [],
       toolFields: (site.tool_fields ?? []).map(toolFieldFromRaw),
+      declarableParams: declarableOn(raw, site.id),
     })),
     identityParam: raw.identity_param ?? "user_id",
     ubtParam: raw.ubt_param ?? "ubt",

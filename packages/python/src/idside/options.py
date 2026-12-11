@@ -197,6 +197,31 @@ def _raw_enforcement(provider: str) -> dict[str, Any]:
     return enforcement
 
 
+def _asked(entry: Mapping[str, Any]) -> bool:
+    """Whether an ``enforced`` level is a question a user can be put.
+
+    It is one only where something reaches every client. A parameter reserved
+    for a client that declares it can carry it (``requires: "declared"``,
+    Gemini's ``store``) is forced under an organization's policy alone: an
+    answer would act on some clients and not on others. A mechanism (tools)
+    needs no parameter at all.
+    """
+    if entry.get("level") != "enforced":
+        return False
+    params = entry.get("params") or []
+    return not params or any(param.get("requires") is None for param in params)
+
+
+def _level_for_a_user(entry: Mapping[str, Any]) -> str:
+    """The level as a user meets it: ``unsupported`` where nothing is asked.
+
+    An ``enforced`` entry whose every parameter is reserved for a declaring
+    client is, to a user, what it was before the parameter existed.
+    """
+    level: str = entry["level"]
+    return "unsupported" if level == "enforced" and not _asked(entry) else level
+
+
 def decidable_options(
     providers: list[str] | tuple[str, ...],
     routed: Mapping[str, Sequence[str]] | None = None,
@@ -222,7 +247,7 @@ def decidable_options(
         enforced_by = tuple(
             name
             for name, enforcement in levels.items()
-            if enforcement.get(raw["name"], {}).get("level") == "enforced"
+            if _asked(enforcement.get(raw["name"], {}))
         )
         routed_by = tuple(
             name
@@ -251,7 +276,7 @@ def _kind_for(
         for entry in entries
     ):
         return "guaranteed"
-    if {entry["level"] for entry in entries} <= _NO_CONTROL:
+    if {_level_for_a_user(entry) for entry in entries} <= _NO_CONTROL:
         return "not_offered"
     return "beyond_user_control"
 
@@ -287,7 +312,9 @@ def disclosures(
             Disclosure(
                 option=_option(raw),
                 kind=_kind_for(list(entries.values())),
-                by_provider={name: entry["level"] for name, entry in entries.items()},
+                by_provider={
+                    name: _level_for_a_user(entry) for name, entry in entries.items()
+                },
                 routable_from=tuple(
                     name for name, entry in entries.items() if entry.get("routable")
                 ),

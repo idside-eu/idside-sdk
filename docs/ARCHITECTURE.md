@@ -88,7 +88,8 @@ Circuit B — AI call (developer backend → SDK → provider)
         of the cleaned payload when the strainer's policy masked something)
         POST sdk.idside.eu/v1/authorize
           → { [user_id or ubt], provider, model, request_hash,
-              call_site, credential_postures, [content_policy] }
+              call_site, credential_postures, [content_policy],
+              [declared_params] }
           ← { decision, consent_state, source, legal_basis, binding,
               params_forced, mode, act_token, token_id, expires_at,
               [constraints], [credential_posture], [content_policy] }
@@ -253,8 +254,9 @@ site and a full `enforcement` map):
   // What this provider actually lets a refusal reach, per catalogue option:
   // `enforced`, `contractual`, `account`, `absent` (the API does not do the
   // processing at all) or `unsupported`. Read by the CLOUD, which derives
-  // `params_forced` from `when` + `value`; the SDKs never read those, and only
-  // their consent helpers read `level`, `protective` and `routable`. It is here
+  // `params_forced` from `when` + `value`; the SDKs never read those. Their
+  // consent helpers read `level`, `protective`, `routable` and a parameter's
+  // `requires`, and the enforcement path reads `requires` alone. It is here
   // because a provider's facts belong in the descriptor, and a second copy in a
   // database drifted from it.
   "enforcement": {

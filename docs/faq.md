@@ -112,7 +112,7 @@ exact semantics. Until then, assume one hop per call in your capacity planning.
 
 ## What data does ID Side see — and not see?
 
-The authorize request is deliberately minimal. It contains at most seven fields,
+The authorize request is deliberately minimal. It contains at most eight fields,
 four of them always:
 
 | Sent | Not sent |
@@ -124,12 +124,18 @@ four of them always:
 | `credential_postures` — the *labels* of the credentials you provisioned, never their values; an empty list if you passed none | your API keys, ID Side's or the provider's |
 | `call_site` (`"responses.create"`…), when the SDK knows which entry point it is on | which of your users, endpoints or features it came from |
 | `content_policy`, only when the strainer cleans prompts — which policy and engine cleaned the call, the answer to a challenge, and how many values each rule masked, never which ([what the cloud is told](./prompt-cleaning.md#what-the-cloud-is-told)) | the values cleaning masked |
+| `declared_params` (`["store"]`), only when the wrapped client can carry a parameter the descriptor marks `requires: "declared"` — names, never values | your generation settings (`temperature`, a `store` you set yourself…) |
 
 `credential_postures` and `call_site` are there because the cloud has to decide
 per endpoint: two endpoints of the same provider do not accept the same
 parameters (`background` exists on `/v1/responses` and nowhere else), and the
-posture the answer names has to be one you actually hold. Neither carries
-content. The same fields are listed in
+posture the answer names has to be one you actually hold. `declared_params` is
+there because some parameters can be forced only on a client that can carry
+them (Gemini's `store` needs the Gemini Developer API and a recent Google
+library): it is sent only when there is something to declare, and its absence
+means "this client cannot carry them", never "force anything"
+([versioning §1.1](./versioning.md#11-what-the-cloud-may-and-may-not-change-under-v1)).
+None of the three carries content. The same fields are listed in
 [`ARCHITECTURE.md` §2](./ARCHITECTURE.md#2-the-two-circuits).
 
 The SDK is *structurally* unable to send your prompt: the payload is built field
@@ -398,9 +404,14 @@ audit certificate today and an interoperability bet for tomorrow. If providers a
 the [ACT specification](./spec/act-token.md) — its stated goal is to become a
 standard — Type 2 absorbs Type 1 and the provider enforces consent directly.
 
-For Anthropic, Gemini and DeepSeek, which expose no per-request retention
-parameter the cloud can force, and for Mistral everywhere but
-`beta.conversations.start`, Type 2 is the entire enforcement value today. See
+For Anthropic and DeepSeek, which expose no per-request retention parameter
+the cloud can force, and for Mistral everywhere but
+`beta.conversations.start`, Type 2 is the entire enforcement value today. Gemini
+has one, `store` in the generation config, which keeps a request out of the
+project's Gemini API logs (abuse monitoring is a separate retention it does not
+touch): it is forced on a Gemini Developer API client whose Google library
+carries it (`google-genai` 2.33.0 or later, `@google/genai` 2.31.0 or later),
+and on Vertex AI or an older library Type 2 is again the whole of it. See
 [providers](./providers.md#what-actually-gets-forced-in-practice).
 
 ## Does this work with streaming? With async? With my framework?

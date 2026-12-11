@@ -35,7 +35,7 @@ this, what actually happens?"* — provider by provider, option by option.
 | **`memory`** | ❌ unsupported | ➖ absent | ➖ absent | ➖ absent | ➖ absent |
 | **`agentic_tools`** | ✅ **enforced**<br>*SDK refuses the tool* | ✅ **enforced**<br>*SDK refuses the tool* | ✅ **enforced**<br>*SDK refuses the tool* | ✅ **enforced**<br>*SDK refuses the tool* | ✅ **enforced**<br>*SDK refuses the tool* |
 | **`data_residency`** | ⚙️ account-level | ❌ unsupported | ❌ unsupported | ⚙️ account-level | ⚙️ account-level |
-| **`retention.conversation`** | 📄 contractual<br>*terms do not rule it out* | ❌ unsupported | ❌ unsupported | ✅ **enforced**<br>`store` | ✅ **enforced**<br>`store`, `background`<br><sub>`background`: `false` only; `background: true` is additionally rejected outright in the EU region</sub> |
+| **`retention.conversation`** | 📄 contractual<br>*terms do not rule it out* | ❌ unsupported | ✅ **enforced**<br>`store`<br><sub>`store`: Gemini Developer API only (Vertex AI mode refuses the field), with `google-genai` >= 2.33.0 or `@google/genai` >= 2.31.0. The SDK reads both off the wrapped client and declares the parameter only when they hold; nothing a developer sets.</sub> | ✅ **enforced**<br>`store` | ✅ **enforced**<br>`store`, `background`<br><sub>`background`: `false` only; `background: true` is additionally rejected outright in the EU region</sub> |
 | **`retention.cache`** | 📄 contractual<br>*terms do not rule it out* | ❌ unsupported | ⚙️ account-level | ❌ unsupported | ✅ **enforced**<br>`prompt_cache_retention`<br><sub>`prompt_cache_retention`: values `in_memory` or `24h`; on GPT-5.5+ only `24h` is supported, so the REFUSAL cannot be honoured from that model onward</sub><br><sub>`prompt_cache_retention`: forced ONLY on models matching `gpt-4*\|gpt-5\|gpt-5-*\|gpt-5.1\|gpt-5.1-*\|gpt-5.2\|gpt-5.2-*\|gpt-5.3\|gpt-5.3-*\|gpt-5.4\|gpt-5.4-*\|o1*\|o3*\|o4*` — anywhere else, including any model released after this list was written, the call goes out unforced and this option is not enforced there</sub> |
 | **`retention.files`** | ❌ unsupported | ❌ unsupported | ❌ unsupported | ❌ unsupported | ❌ unsupported |
 | **`location`** | ❌ unsupported | ❌ unsupported | ❌ unsupported | ❌ unsupported | ❌ unsupported |
@@ -118,7 +118,7 @@ Server-side history so the assistant can resume where you left off. Note: no pro
 
 - **Default**: refused — an option nobody has answered is never assumed
 - **Legal basis**: consent · Art. 5(1)(e) storage limitation
-- **Why it is its own option**: The most widely available request-level control: OpenAI `store`, Mistral `store` on /v1/conversations, Gemini `store` on the Interactions API, xAI `store_messages`.
+- **Why it is its own option**: The most widely available request-level control: OpenAI `store`, Mistral `store` on /v1/conversations, Gemini `store` in the generation config (Developer API) and on the Interactions API, xAI `store_messages`.
 
 #### `retention.cache`
 
@@ -277,21 +277,26 @@ Two endpoints of one provider do not accept the same parameters, so the allowlis
 - **Client**: `google.genai`
 - **Consent parameters injected into**: kwargs
 - **Never overridden** (protected): `model`, `contents`, `config`, `http_options`
-- **Verified**: 2026-07-26
+- **Verified**: 2026-12-10
 
 **Endpoints wrapped, and what can be forced on each**
 
 | Endpoint | Can force |
 | --- | --- |
-| `models.generate_content` | — nothing |
-| `models.generate_content_stream` | — nothing |
+| `models.generate_content` | `store` |
+| `models.generate_content_stream` | `store` |
 
 Two endpoints of one provider do not accept the same parameters, so the allowlist is per endpoint. The SDK tells the cloud which one it is about to call, and the cloud decides accordingly — forcing a parameter where it does not exist would break the call for exactly the users who opted out, and for nobody else.
 
-**Technically enforced (1/11)**
+**Technically enforced (2/11)**
 
 - **`agentic_tools`** via the SDK refuses the tool
   - ENFORCED by the SDK, not by a parameter. Every zero-retention arrangement excludes agentic features while the API itself does not block them: a call that hands the model tools falls outside the retention regime the user was promised, and the SDK is the only component that can see it happening, because it is the only one that sees the outgoing request. When the user has refused, the cloud returns a `tools` constraint and the SDK refuses the call (`ToolUseRefusedError`) or strips the tools, per the constraint. Refusing is the default: an agent stripped of its tools does not fail, it answers wrongly, and the developer has no way to know. Note what is NOT sent to us to make this work: nothing. The constraint follows from the consent state alone — we are never told whether a given call carried tools.
+- **`retention.conversation`** via `store`
+  - `store` on `models.generate_content`, `models.generate_content_stream`
+    - Only when: Gemini Developer API only (Vertex AI mode refuses the field), with `google-genai` >= 2.33.0 or `@google/genai` >= 2.31.0. The SDK reads both off the wrapped client and declares the parameter only when they hold; nothing a developer sets.
+    - VERIFIED live 2026-12-10 on both endpoints: `store: false` is accepted. It keeps the request out of the project's Gemini API logs and takes precedence over the project-level logging setting; those logs are otherwise on by default for paid-tier projects created on or after 2026-10-26, and kept up to 55 days. It does not change abuse monitoring, a separate retention with no per-request control.
+  - Until 2026-12-10 this line read `unsupported`: `generate_content()` took only model/contents/config and nothing could be forced. Google has since added a per-request `store` to the generation config, forced here. A client that cannot carry it — an SDK released before the declaration existed, an older Google library, Vertex AI mode — declares nothing, is sent nothing, and its proof records that the refusal was not applied on that call. The Interactions API is a different endpoint: `client.interactions` EXISTS in the pinned `google-genai` 2.11.0, its `create` takes a `store` that defaults to TRUE, and it keeps the Interaction object 55 days on a paid tier. A developer migrating to the Interactions API creates 55 days of retention by changing nothing else. So on that API this line still means 'the SDK does not reach it yet' — the endpoint is refused by the transport guard meanwhile, and adding it as a call site is a backlog card, blocked on the ACT token's route into a client whose adapter nests headers in `config.http_options` while `interactions.create` has no `config` at all. Also: never configure SessionResumptionConfig on the Live API, it retains conversational state for 24h — `client.live` is absent from 2.11.0, so that is a warning for a later client, not a live risk.
 
 <details><summary>Everything else, and why</summary>
 
@@ -313,7 +318,6 @@ Two endpoints of one provider do not accept the same parameters, so the allowlis
 **❌ unsupported**
 
 - `data_residency` — Not available on the Developer API. Vertex AI offers regional endpoints, VPC-SC and CMEK — a different product this descriptor does not wrap.
-- `retention.conversation` — VERIFIED: `generate_content()` accepts only model/contents/config and the REST API rejects unknown fields with HTTP 400, so nothing can be forced on the endpoints wrapped here. That is not the whole picture and the difference matters: `client.interactions` EXISTS in the pinned `google-genai` 2.11.0, its `create` takes a `store` that defaults to TRUE, and it keeps the Interaction object 55 days on a paid tier. A developer migrating to the Interactions API creates 55 days of retention by changing nothing else. So this line means 'the SDK does not reach it yet', not 'Google offers nothing' — the endpoint is refused by the transport guard meanwhile, and adding it as a call site is a backlog card, blocked on the ACT token's route into a client whose adapter nests headers in `config.http_options` while `interactions.create` has no `config` at all. Also: never configure SessionResumptionConfig on the Live API, it retains conversational state for 24h — `client.live` is absent from 2.11.0, so that is a warning for a later client, not a live risk.
 - `location` — Not exposed as a request parameter.
 - `retention.files` — No per-request file expiry control on the endpoints this descriptor wraps.
 

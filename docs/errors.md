@@ -36,7 +36,7 @@ import { IDSideError, ConsentDeniedError } from "@idside/sdk"; // Node.js
 | [`QuotaExceededError`](#quotaexceedederror) | HTTP 402 — plan quota exhausted | after reset | upgrade or wait |
 | [`RateLimitedError`](#ratelimitederror) | HTTP 429 — too many authorize calls or policy fetches | yes, backoff | slow down |
 | [`ContractError`](#contracterror) | HTTP 422 — payload rejected | no | fix the value the cloud's detail names; otherwise upgrade the SDK or report it |
-| [`ConsentTokenError`](#consenttokenerror) | the request cannot be hashed deterministically | no | pass JSON-compatible values |
+| [`ConsentTokenError`](#consenttokenerror) | the request cannot be hashed deterministically; or a forced parameter this client did not declare it can carry | no | pass JSON-compatible values; for an undeclared parameter, see below |
 | [`MissingIdentityError`](#missingidentityerror) | a `user_id` or `ubt` that names nobody — empty, blank, `0`, `false`, an empty container — or a call naming nobody made from inside an enforced call in progress | no | pass a real identifier, or leave the field out |
 | [`ConflictingIdentityError`](#conflictingidentityerror) | both `user_id` and `ubt` | no | pass at most one |
 | [`UnenforceableOptionError`](#unenforceableoptionerror) | the call passes an option that could make it leave in a state enforcement cannot vouch for — a body override, a reserved header, another host, a misspelled `user_id` | no | drop the option |
@@ -619,9 +619,24 @@ The Gemini adapter also raises it when the `config` argument is neither a
 plain object/dict nor a model exposing `model_dump()` / `toJSON()`, since it
 cannot be normalized for injection.
 
-What to do: pass JSON-compatible values. Convert Pydantic models with
-`model_dump()`, dataclasses with `dataclasses.asdict()`, `Decimal` to `float` or
-`str`, `datetime` to an ISO string.
+It is raised too, after authorize and before anything is sent to the provider,
+when the cloud forces a parameter the descriptor marks `requires: "declared"`
+(Gemini's `store`) on a call that did not declare it — a client on Vertex AI, or
+on a Google library older than the field. Applied, it would have been refused
+by the library or dropped from the request without a word. The message names
+the parameter. A cloud that read the declaration never does this; a
+`consent_client=` / `consentClient` of your own may. What to do then: make your
+stand-in force such a parameter only on a call that declared it, as the cloud
+does: its `authorize()` receives the names as `declared_params` (Python, given
+only to an `authorize` that takes that argument or `**kwargs`) or
+`declaredParams` (Node). To have it applied, upgrade the Google
+library (`google-genai` 2.33.0, `@google/genai` 2.31.0) on a Gemini Developer
+API client; nothing in `wrap()` declares it for you.
+
+For a payload that cannot be hashed, what to do: pass JSON-compatible values.
+Convert Pydantic models with `model_dump()`, dataclasses with
+`dataclasses.asdict()`, `Decimal` to `float` or `str`, `datetime` to an ISO
+string.
 
 > `ConsentTokenError` is also the parent of the whole
 > [verification error family](#verification-errors) below: on the enforcement

@@ -448,6 +448,7 @@ class ConsentClient(Protocol):
         ubt: str | None = None,
         call_site: str | None = None,
         credential_postures: Sequence[str] = (),
+        declared_params: Sequence[str] = (),
     ) -> ConsentDecision: ...
 
 
@@ -471,6 +472,7 @@ class AsyncConsentClient(Protocol):
         ubt: str | None = None,
         call_site: str | None = None,
         credential_postures: Sequence[str] = (),
+        declared_params: Sequence[str] = (),
     ) -> ConsentDecision: ...
 
 
@@ -537,6 +539,7 @@ def _authorize_payload(
     call_site: str | None,
     credential_postures: Sequence[str],
     content_policy: Mapping[str, Any] | None = None,
+    declared_params: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build the ``/v1/authorize`` body, refusing an identity that is not one.
 
@@ -572,6 +575,10 @@ def _authorize_payload(
     # nothing sends exactly what an SDK without cleaning sends.
     if content_policy is not None:
         payload["content_policy"] = dict(content_policy)
+    # Only when the client can carry something the cloud forces on declaration
+    # alone: every other call sends exactly what an SDK without it sends.
+    if declared_params:
+        payload["declared_params"] = sorted(declared_params)
     return payload
 
 
@@ -966,6 +973,7 @@ class HttpConsentClient:
         call_site: str | None = None,
         credential_postures: Sequence[str] = (),
         content_policy: Mapping[str, Any] | None = None,
+        declared_params: Sequence[str] = (),
     ) -> ConsentDecision:
         """Ask the cloud to authorize one AI request.
 
@@ -994,6 +1002,14 @@ class HttpConsentClient:
         ``content_policy`` is what this call's prompt cleaning declares (the
         policy's digest, the engine's, the challenge answer and the counts of
         what was masked), sent only when the application cleans prompts.
+
+        ``declared_params`` names the parameters marked ``requires: "declared"``
+        that the wrapped client can carry, read off the client at ``wrap()``
+        (``store`` on a Gemini Developer API client whose library has it). The
+        cloud forces such a parameter on a call that declared it and on no
+        other. Sent only when there is something to declare: every other call
+        sends exactly the body it sent before the field existed, and an absent
+        field means "cannot carry it", never "anything goes".
         """
         payload = _authorize_payload(
             provider=provider,
@@ -1004,6 +1020,7 @@ class HttpConsentClient:
             call_site=call_site,
             credential_postures=credential_postures,
             content_policy=content_policy,
+            declared_params=declared_params,
         )
         try:
             # No retry: authorize is not safely idempotent. A request that
@@ -1170,15 +1187,17 @@ class AsyncHttpConsentClient:
         call_site: str | None = None,
         credential_postures: Sequence[str] = (),
         content_policy: Mapping[str, Any] | None = None,
+        declared_params: Sequence[str] = (),
     ) -> ConsentDecision:
         """Ask the cloud to authorize one AI request, without blocking the loop.
 
         Every word of :meth:`HttpConsentClient.authorize` applies here: at most
         one of ``user_id`` or ``ubt`` names the end user, the UBT stays opaque to
         the SDK, ``call_site`` names the endpoint so the cloud can decide per
-        endpoint, and ``credential_postures`` is sent on every request — empty
+        endpoint, ``credential_postures`` is sent on every request — empty
         list included — because its presence is what tells the cloud this SDK
-        understands routing.
+        understands routing, and ``declared_params`` only when there is
+        something to declare.
         """
         payload = _authorize_payload(
             provider=provider,
@@ -1189,6 +1208,7 @@ class AsyncHttpConsentClient:
             call_site=call_site,
             credential_postures=credential_postures,
             content_policy=content_policy,
+            declared_params=declared_params,
         )
         try:
             # No retry, for the same reason as the blocking client: a request

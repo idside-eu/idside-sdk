@@ -397,6 +397,16 @@ export interface AuthorizeRequest {
    * only when the application cleans prompts.
    */
   readonly contentPolicy?: Readonly<Record<string, unknown>>;
+  /**
+   * The parameters marked `requires: "declared"` that the wrapped client can
+   * carry, read off the client at `wrap()` (`store` on a Gemini Developer API
+   * client whose library sends it). The cloud forces such a parameter on a
+   * call that declared it and on no other. Sent only when there is something
+   * to declare: every other call sends exactly the body it sent before the
+   * field existed, and an absent field means "cannot carry it", never
+   * "anything goes".
+   */
+  readonly declaredParams?: readonly string[];
 }
 
 /**
@@ -515,6 +525,11 @@ export class HttpConsentClient implements ConsentClient {
       // Only when the application cleans prompts: one that cleans nothing
       // sends exactly what an SDK without cleaning sends.
       ...(request.contentPolicy !== undefined ? { content_policy: request.contentPolicy } : {}),
+      // Only when the client can carry something the cloud forces on
+      // declaration alone: every other call sends what an SDK without it sends.
+      ...(request.declaredParams !== undefined && request.declaredParams.length > 0
+        ? { declared_params: [...request.declaredParams].sort() }
+        : {}),
     };
 
     const response = await this.#post(body);

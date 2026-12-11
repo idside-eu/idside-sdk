@@ -1,12 +1,15 @@
 """Live checks against the real Gemini Developer API.
 
-The ``gemini`` descriptor declares ``forceable_params: []`` on the grounds that
-"the REST API rejects unknown fields (400). Forcing anything here breaks every
-call." The first half is confirmed below. The second half is too strong, and the
-last two tests say why: ``store`` is **not** an unknown field — it is a
-documented top-level parameter the API accepts — and the pinned ``google-genai``
-client can reach it through ``http_options.extra_body``, which is the one route
-that bypasses the strict ``GenerateContentConfig`` model.
+The ``gemini`` descriptor forces ``store`` on ``generate_content`` and its
+stream (``retention.conversation``), and only on a client that declared it can
+carry it (``requires: "declared"``): a Developer API client whose
+``google-genai`` has ``GenerateContentConfig.store`` (2.33.0 and later). The
+API still refuses an unknown field, at the top level and inside the generation
+config, which is why nothing else is forced; the tests below hold both facts.
+
+``store: false`` keeps the request out of the project's Gemini API logs. It
+does not touch the 55-day abuse-monitoring retention, and it does not opt out
+of free-tier training.
 """
 
 from __future__ import annotations
@@ -78,8 +81,8 @@ def test_gemini_rejects_unknown_top_level_fields() -> None:
 def test_gemini_rejects_unknown_fields_nested_in_the_config() -> None:
     """Strictness reaches into ``generationConfig`` too.
 
-    Which matters because that is exactly where the Gemini adapter merges
-    ``params_forced`` — see the next test.
+    Which matters because that is where the Gemini adapter merges
+    ``params_forced``: only a field the library knows may be forced.
     """
     response = httpx.post(
         f"{_BASE}/{MODEL}:generateContent",
@@ -115,66 +118,31 @@ def test_gemini_accepts_our_act_token_header(wire: WireLog) -> None:
     assert wire.last.header("X-AI-Consent-Token")
 
 
-def test_gemini_adapter_cannot_carry_a_forced_param_into_the_config(
-    wire: WireLog,
-) -> None:
-    """Forcing a non-config parameter dies client-side, in Pydantic.
+def test_gemini_a_forced_store_false_reaches_the_api(wire: WireLog) -> None:
+    """The client declares ``store``, the forced ``false`` leaves, the call works.
 
-    ``GenerateContentConfig`` forbids extra fields, so the adapter's
-    ``config.update(params_forced)`` cannot smuggle a top-level parameter in.
-    This is the mechanical reason ``forceable_params`` is empty today — not the
-    absence of a lever at the API.
+    The adapter merges ``params_forced`` into ``config``; google-genai sends
+    ``config.store`` as a top-level ``store``, where the API reads it. A
+    library older than the field would refuse the config before sending — and
+    such a client declares nothing, so nothing is forced on it.
     """
     types = pytest.importorskip("google.genai.types")
-    client = consent.wrap(
-        _client(wire), consent_client=StubConsentClient({"store": False})
-    )
-    with pytest.raises(Exception, match=r"[Ee]xtra inputs are not permitted"):
-        client.models.generate_content(
-            model=MODEL,
-            contents=TINY_PROMPT,
-            config=types.GenerateContentConfig(max_output_tokens=1),
-            user_id=USER_ID,
-        )
-    assert not wire.requests, "must fail closed: nothing may reach the provider"
-
-
-def test_gemini_store_is_a_real_parameter_reachable_via_extra_body(
-    wire: WireLog,
-) -> None:
-    """``store`` IS accepted at top level, through ``http_options.extra_body``.
-
-    The route the adapter does not currently use: ``extra_body`` is merged into
-    the request body by the google-genai transport *after* the config model has
-    been validated, so it lands top-level where the API expects it. The call
-    succeeds and ``store`` is on the wire — meaning Gemini's per-request logging
-    control is enforceable, and ``forceable_params: []`` understates it.
-
-    Scope, so nobody over-reads this: ``store`` governs the developer's own
-    opt-in request logging. It does not touch the 55-day abuse-monitoring
-    retention, and it does not opt out of free-tier training.
-    """
-    genai = pytest.importorskip("google.genai")
-    types = pytest.importorskip("google.genai.types")
-    client = genai.Client(
-        api_key=require_key("GEMINI_API_KEY"),
-        http_options=types.HttpOptions(
-            client_args={"event_hooks": {"request": [wire.record]}}
-        ),
-    )
+    if "store" not in types.GenerateContentConfig.model_fields:
+        pytest.skip("this google-genai predates `store`: the client declares nothing")
+    cloud = StubConsentClient({"store": False})
+    client = consent.wrap(_client(wire), consent_client=cloud)
     try:
         client.models.generate_content(
             model=MODEL,
             contents=TINY_PROMPT,
-            config=types.GenerateContentConfig(
-                max_output_tokens=1,
-                http_options=types.HttpOptions(extra_body={"store": False}),
-            ),
+            config=types.GenerateContentConfig(max_output_tokens=1, store=True),
+            user_id=USER_ID,
         )
     except Exception as exc:
         skip_if_unaffordable(exc)
         raise
 
+    assert cloud.calls[0]["declared_params"] == ("store",)
     assert wire.last.body["store"] is False, "store must land at the TOP level"
     assert "store" not in wire.last.body.get("generationConfig", {})
 

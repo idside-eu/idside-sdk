@@ -179,6 +179,7 @@ class StubConsentClient:
         ubt: str | None = None,
         call_site: str | None = None,
         credential_postures: Sequence[str] = (),
+        declared_params: Sequence[str] = (),
     ) -> ConsentDecision:
         self.calls.append(
             {
@@ -189,6 +190,7 @@ class StubConsentClient:
                 "ubt": ubt,
                 "call_site": call_site,
                 "credential_postures": tuple(credential_postures),
+                "declared_params": tuple(declared_params),
             }
         )
         return ConsentDecision(

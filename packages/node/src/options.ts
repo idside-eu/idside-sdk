@@ -102,6 +102,7 @@ interface Catalogue {
 interface EnforcementEntry {
   level: EnforcementLevel;
   param?: string;
+  params?: readonly { requires?: string }[];
   mechanism?: string;
   conditions?: string;
   protective?: boolean;
@@ -172,6 +173,29 @@ function toOption(
 }
 
 /**
+ * Whether an `enforced` level is a question a user can be put.
+ *
+ * It is one only where something reaches every client. A parameter reserved
+ * for a client that declares it can carry it (`requires: "declared"`, Gemini's
+ * `store`) is forced under an organization's policy alone: an answer would act
+ * on some clients and not on others. A mechanism (tools) needs no parameter.
+ */
+function asked(entry: EnforcementEntry | undefined): boolean {
+  if (entry?.level !== "enforced") return false;
+  const params = entry.params ?? [];
+  return params.length === 0 || params.some((param) => param.requires === undefined);
+}
+
+/**
+ * The level as a user meets it: `unsupported` where nothing is asked. An
+ * `enforced` entry whose every parameter is reserved for a declaring client is,
+ * to a user, what it was before the parameter existed.
+ */
+function levelForAUser(entry: EnforcementEntry): EnforcementLevel {
+  return entry.level === "enforced" && !asked(entry) ? "unsupported" : entry.level;
+}
+
+/**
  * The questions this app may actually put to a user, in catalogue order.
  *
  * Ordered by the catalogue rather than by provider, so the dialog never depends
@@ -195,7 +219,7 @@ export function decidableOptions(
   return catalogue()
     .options.map((raw) => {
       const enforcedBy = [...levels]
-        .filter(([, e]) => e[raw.name]?.level === "enforced")
+        .filter(([, e]) => asked(e[raw.name]))
         .map(([name]) => name);
       const routedBy = [...levels]
         .filter(([name, e]) => routing.has(name) && !enforcedBy.includes(name) && e[raw.name]?.routable)
@@ -217,7 +241,7 @@ const NO_CONTROL: ReadonlySet<EnforcementLevel> = new Set(["absent", "unsupporte
  */
 function kindFor(entries: EnforcementEntry[]): Disclosure["kind"] {
   if (entries.every((entry) => entry.level === "contractual" && entry.protective === true)) return "guaranteed";
-  if (entries.every((entry) => NO_CONTROL.has(entry.level))) return "not_offered";
+  if (entries.every((entry) => NO_CONTROL.has(levelForAUser(entry)))) return "not_offered";
   return "beyond_user_control";
 }
 
@@ -250,7 +274,7 @@ export function disclosures(
     found.push({
       option: toOption(raw, [], []),
       kind: kindFor(entries.map(([, entry]) => entry)),
-      byProvider: Object.fromEntries(entries.map(([name, entry]) => [name, entry.level])),
+      byProvider: Object.fromEntries(entries.map(([name, entry]) => [name, levelForAUser(entry)])),
       routableFrom: entries.filter(([, entry]) => entry.routable).map(([name]) => name),
     });
   }

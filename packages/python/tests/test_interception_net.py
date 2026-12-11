@@ -53,6 +53,17 @@ _DECISION = ConsentDecision(
     binding="user_id",
 )
 
+#: For a Gemini stand-in, which declares nothing: a declarable `store` forced
+#: on it is refused (test_declared_params.py), and these tests are about the net.
+_NOTHING_FORCED = ConsentDecision(
+    consent_state={"training": False},
+    params_forced={},
+    act_token="tok_1",
+    source="widget",
+    legal_basis="consent",
+    binding="user_id",
+)
+
 _MESSAGES = [{"role": "user", "content": "hello"}]
 
 
@@ -1647,7 +1658,7 @@ def test_a_generator_call_site_keeps_its_permit_until_the_request_is_sent(
     )
     transport = httpx.Client(base_url="https://gemini.invalid")
     client = SimpleNamespace(models=_StreamingModels(transport))
-    fake = _FakeConsent()
+    fake = _FakeConsent(_NOTHING_FORCED)
     wrapped = consent.wrap(
         client,
         adapter=ProviderAdapter(load_descriptors()["gemini"]),
@@ -1727,7 +1738,7 @@ def _async_stream_probe() -> tuple[Any, _FakeAsyncConsent, list[str]]:
         base_url="https://gemini.invalid",
         transport=httpx.MockTransport(_handler),
     )
-    fake = _FakeAsyncConsent()
+    fake = _FakeAsyncConsent(_NOTHING_FORCED)
     wrapped = consent.wrap(
         SimpleNamespace(models=_AsyncStreamingModels(transport)),
         adapter=ProviderAdapter(load_descriptors()["gemini"]),

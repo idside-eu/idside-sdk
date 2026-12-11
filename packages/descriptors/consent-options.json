@@ -85,7 +85,7 @@
       "default": false,
       "legal_basis": "consent",
       "gdpr": "Art. 5(1)(e) storage limitation",
-      "rationale": "The most widely available request-level control: OpenAI `store`, Mistral `store` on /v1/conversations, Gemini `store` on the Interactions API, xAI `store_messages`."
+      "rationale": "The most widely available request-level control: OpenAI `store`, Mistral `store` on /v1/conversations, Gemini `store` in the generation config (Developer API) and on the Interactions API, xAI `store_messages`."
     },
     {
       "name": "retention.cache",

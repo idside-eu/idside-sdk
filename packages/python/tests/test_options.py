@@ -69,6 +69,12 @@ class TestDecidableOptions:
     # is a VALUE to force: its settings are `global` and `us`, and neither
     # answers "inside my region" for a European user, whose region we never
     # learn. The popup asked the question and nothing acted on the answer.
+    #
+    # Gemini stays at 1 although Google added a per-request `store` to the
+    # generation config: that parameter is reserved for a client that declares
+    # it can carry it (`requires: declared`), and the cloud forces it under an
+    # organization's policy only. A visitor's answer would act on some clients
+    # and not on others, so it is no question to put to them.
     @pytest.mark.parametrize(
         ("provider", "expected"),
         [
@@ -100,6 +106,48 @@ class TestDecidableOptions:
 
         assert names == ["agentic_tools"]  # and nothing else: the rest is account-level
         assert disclosures(["gemini"]), "then the rest must appear as disclosures"
+
+    def test_a_parameter_reserved_for_a_declaring_client_is_told_not_asked(
+        self,
+    ) -> None:
+        """Gemini's `store` is forced under an organization's policy only.
+
+        To a user it is what it was before Google added the parameter: a
+        refusal this provider's API offers them no way to apply.
+        """
+        told = {d.option.name: d for d in disclosures(["gemini"])}
+
+        conversation = told["retention.conversation"]
+        assert conversation.kind == "not_offered"
+        assert conversation.by_provider == {"gemini": "unsupported"}
+        # Next to a provider that sends a real parameter to every client, the
+        # question is asked, and Gemini is not among those that apply it.
+        asked = {o.name: o for o in decidable_options(["gemini", "openai"])}
+        assert asked["retention.conversation"].enforced_by == ("openai",)
+
+    def test_one_parameter_every_client_carries_keeps_the_question(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No descriptor mixes the two kinds today, so a synthetic one does.
+
+        An option is still a question while one of its parameters reaches every
+        client; it stops being one only when all of them are reserved.
+        """
+        params = _raw_enforcement("openai")["retention.conversation"]["params"]
+        assert [param["name"] for param in params] == ["store", "background"]
+
+        def enforced_by() -> tuple[str, ...]:
+            asked = {o.name: o for o in decidable_options(["openai"])}
+            option = asked.get("retention.conversation")
+            return option.enforced_by if option else ()
+
+        monkeypatch.setitem(params[0], "requires", "declared")
+        assert enforced_by() == ("openai",)
+
+        monkeypatch.setitem(params[1], "requires", "declared")
+        assert enforced_by() == ()
+        told = {d.option.name: d for d in disclosures(["openai"])}
+        assert told["retention.conversation"].by_provider == {"openai": "unsupported"}
 
     def test_an_unknown_provider_contributes_nothing_rather_than_raising(self) -> None:
         """A newer SDK may meet a provider this build has never heard of."""

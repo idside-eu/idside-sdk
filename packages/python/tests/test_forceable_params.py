@@ -1,12 +1,15 @@
 """What the cloud may force must be something the endpoint actually accepts.
 
 This file exists because of a real bug. The cloud's provider registry forced
-``store: false`` for Gemini, copied across from the OpenAI rule. Gemini has no
-such parameter: ``google-genai``'s ``generate_content()`` takes exactly
-``model``, ``contents`` and ``config``, so the SDK raised ``TypeError:
-unexpected keyword argument 'store'`` — on every Gemini call, for every user who
-had opted out of training, and for nobody else. The feature broke precisely for
-the people it exists to protect, which is why the default path never showed it.
+``store: false`` for Gemini, copied across from the OpenAI rule, when Gemini had
+no such parameter: ``google-genai``'s ``generate_content()`` takes exactly
+``model``, ``contents`` and ``config``, and the SDK passed ``store`` as a
+keyword, so every Gemini call raised ``TypeError: unexpected keyword argument
+'store'`` — for every user who had opted out of training, and for nobody else.
+The feature broke precisely for the people it exists to protect, which is why
+the default path never showed it. (Google has since added ``store`` to the
+generation config. The Gemini adapter merges forced parameters into ``config``,
+so for Gemini what is checked below is the config model, not the signature.)
 
 Each descriptor declares ``forceable_params`` **per call site**: the allowlist of
 what the cloud may inject on that endpoint. Per site, not per provider, because
@@ -116,7 +119,13 @@ def test_forceable_params_are_accepted_by_the_real_call_site(
     if not forceable:
         pytest.skip(f"{descriptor['name']}:{site['id']} forces nothing")
 
-    accepted = _accepted_keywords(_real_client(descriptor["name"]), site["path"])
+    if descriptor["name"] == "gemini":
+        # The Gemini adapter merges forced parameters into `config`, never into
+        # the call's keywords (`generate_content` takes none), so what a forced
+        # name must be is a field of the installed library's config model.
+        accepted = _gemini_config_fields()
+    else:
+        accepted = _accepted_keywords(_real_client(descriptor["name"]), site["path"])
 
     assert accepted is not None, (
         f"could not resolve {descriptor['name']}:{site['id']} on the real client — "
@@ -150,6 +159,32 @@ def test_a_lever_that_exists_on_one_endpoint_only_is_declared_on_that_one() -> N
     # …and both still refuse durable storage, which is not endpoint-specific.
     assert "store" in by_id["responses.create"]
     assert "store" in by_id["chat.completions.create"]
+
+
+def test_what_gemini_may_force_lands_in_its_config() -> None:
+    """The branch above is not a skip: it reads the real config model."""
+    gemini = next(d for d in _DESCRIPTORS if d["name"] == "gemini")
+    fields = _gemini_config_fields()
+    assert "seed" in fields  # the model was read, not an empty stand-in
+    for site in gemini["call_sites"]:
+        assert set(site["forceable_params"]) <= fields, site["id"]
+    from idside.adapters import GeminiAdapter
+    from idside.providers import load_descriptors
+
+    adapter = GeminiAdapter(load_descriptors()["gemini"])
+    applied = adapter.apply(
+        {"model": "gemini-2.0-flash", "contents": "hi"},
+        dict.fromkeys(gemini["forceable_params"], False),
+        "act.test",
+    )
+    # What the library builds from the merged config is a valid config.
+    types = pytest.importorskip("google.genai.types")
+    types.GenerateContentConfig(**applied["config"])
+
+
+def _gemini_config_fields() -> set[str]:
+    types = pytest.importorskip("google.genai.types")
+    return set(types.GenerateContentConfig.model_fields)
 
 
 def _real_client(provider: str) -> Any:

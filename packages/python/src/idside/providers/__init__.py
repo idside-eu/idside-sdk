@@ -141,9 +141,18 @@ class CallSite:
     #: Every argument of THIS endpoint that can hand the model a tool, besides
     #: the provider-wide ``tools_param``. See :class:`ToolField`.
     tool_fields: tuple[ToolField, ...] = ()
+    #: The parameters the cloud forces on this endpoint only for a client that
+    #: declared it can carry them (``requires: "declared"`` in the descriptor's
+    #: ``enforcement``). Which of them a wrapped client declares is read off
+    #: the client by its adapter (:meth:`ProviderAdapter.carriable_params`),
+    #: never chosen by the developer; one forced without being declared stops
+    #: the call before the provider is reached.
+    declarable_params: frozenset[str] = frozenset()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> CallSite:
+    def from_dict(
+        cls, data: dict[str, Any], declarable: frozenset[str] = frozenset()
+    ) -> CallSite:
         return cls(
             id=data["id"],
             path=tuple(data["path"]),
@@ -153,7 +162,24 @@ class CallSite:
             tool_fields=tuple(
                 ToolField.from_dict(f) for f in data.get("tool_fields", ())
             ),
+            declarable_params=declarable,
         )
+
+
+def _declarable(data: dict[str, Any], site_id: str) -> frozenset[str]:
+    """The ``requires: "declared"`` parameters of ``enforcement`` on one site.
+
+    A parameter that names no ``call_sites`` applies to every site. The rest of
+    an entry (``when``, ``value``) is the cloud's to read: what to force, and
+    when, is never decided here.
+    """
+    return frozenset(
+        param["name"]
+        for entry in (data.get("enforcement") or {}).values()
+        for param in entry.get("params", ())
+        if param.get("requires") == "declared"
+        and site_id in param.get("call_sites", (site_id,))
+    )
 
 
 @dataclass(frozen=True)
@@ -250,7 +276,10 @@ class ProviderDescriptor:
         return cls(
             name=data["name"],
             client_module=data["client_module"],
-            call_sites=tuple(CallSite.from_dict(s) for s in data["call_sites"]),
+            call_sites=tuple(
+                CallSite.from_dict(s, _declarable(data, s["id"]))
+                for s in data["call_sites"]
+            ),
             client_base_url_hosts=frozenset(data.get("client_base_url_hosts", ())),
             identity_param=data.get("identity_param", "user_id"),
             ubt_param=data.get("ubt_param", "ubt"),

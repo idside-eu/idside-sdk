@@ -98,6 +98,19 @@
   `reason` and a block's rule ids — never `str(error)`, a value, a posture or
   a custom label — and never raises. A new error class or catalogue rule gets
   its words there; `check_sdk_parity.sh` compares every sentence.
+- A descriptor parameter marked `requires: "declared"` (Gemini `store`) is
+  forced by the cloud only on a call whose authorize request lists it in
+  `declared_params`. Whether a client can carry it is read off the wrapped
+  client and every client named in `credentials` by the adapter
+  (`carriable_params()` / `carriableParams()`): Vertex AI mode and a Google
+  library older than the field declare nothing, and anything unreadable
+  declares nothing. Never a `wrap()` option or an environment variable.
+  `declared_params` is sent only when non-empty, so every other body is
+  unchanged; a parameter of that kind forced on a call that did not declare it
+  raises `ConsentTokenError` before the provider is called. Node reads the
+  `@google/genai` release from `apiClient.getDefaultHeaders()['User-Agent']`
+  against one named floor in `adapters/gemini.ts`; Python reads
+  `GenerateContentConfig.model_fields`.
 - Keep Python/Node behavior and bundled descriptors aligned. Test real provider
   client objects with mocked networking; do not send live provider requests as
   an incidental part of a local test.

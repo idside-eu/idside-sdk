@@ -69,7 +69,10 @@ function fakeGemini(name = "base") {
 }
 
 /** The cloud, answering with a posture the SDK must honour. */
-function fakeConsentClient(posture?: string): ConsentClient & { calls: AuthorizeRequest[] } {
+function fakeConsentClient(
+  posture?: string,
+  paramsForced: Record<string, unknown> = { store: false },
+): ConsentClient & { calls: AuthorizeRequest[] } {
   const calls: AuthorizeRequest[] = [];
   return {
     calls,
@@ -77,7 +80,7 @@ function fakeConsentClient(posture?: string): ConsentClient & { calls: Authorize
       calls.push(request);
       return {
         consentState: { "training.foundation": false },
-        paramsForced: { store: false },
+        paramsForced,
         actToken: "tok_1",
         source: "widget",
         legalBasis: "consent",
@@ -388,7 +391,9 @@ test("gemini routes by client too", async () => {
   const base = fakeGemini("base");
   const other = fakeGemini("routed");
   const wrapped = wrap(base.client, {
-    consentClient: fakeConsentClient("no_training"),
+    // Forcing nothing: a stand-in client declares nothing, and a declarable
+    // `store` forced on it anyway is refused (declaredParams.test.ts).
+    consentClient: fakeConsentClient("no_training", {}),
     provider: "gemini",
     credentials: { no_training: other.client },
   });

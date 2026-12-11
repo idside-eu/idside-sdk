@@ -74,15 +74,18 @@ def _fake_anthropic(name: str = "base") -> tuple[Any, _Recording]:
 class _FakeConsent:
     """The cloud, answering with a posture the SDK must honour."""
 
-    def __init__(self, posture: str | None = None) -> None:
+    def __init__(
+        self, posture: str | None = None, forced: dict[str, Any] | None = None
+    ) -> None:
         self.posture = posture
+        self.forced = {"store": False} if forced is None else forced
         self.calls: list[dict[str, Any]] = []
 
     def authorize(self, **kwargs: Any) -> ConsentDecision:
         self.calls.append(kwargs)
         return ConsentDecision(
             consent_state={"training.foundation": False},
-            params_forced={"store": False},
+            params_forced=dict(self.forced),
             act_token="tok_1",
             source="widget",
             legal_basis="consent",
@@ -405,7 +408,9 @@ def test_gemini_routes_by_client_too() -> None:
     wrapped = consent.wrap(
         base,
         adapter=GeminiAdapter(_GEMINI),
-        consent_client=_FakeConsent("no_training"),
+        # Forcing nothing: a stand-in client declares nothing, and a declarable
+        # `store` forced on it anyway is refused (test_declared_params.py).
+        consent_client=_FakeConsent("no_training", forced={}),
         credentials={"no_training": other},
     )
 

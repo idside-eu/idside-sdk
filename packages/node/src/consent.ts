@@ -50,6 +50,7 @@ import { installTransportGuard, type NetState } from "./guard.ts";
 import type { Enforced } from "./enforced.ts";
 import * as log from "./log.ts";
 import {
+  ConsentTokenError,
   ContentBlockedError,
   CredentialRoutingError,
   MissingCredentialError,
@@ -330,6 +331,32 @@ function assertSessionsClosed(client: object, adapter: ProviderAdapter, subject:
   );
 }
 
+/**
+ * What every client a call may leave on can carry.
+ *
+ * A call is declared before the cloud names its posture, and a posture may
+ * send it on a client named in `credentials`: a parameter one of them cannot
+ * carry would be forced there after the proof was signed. So the declaration
+ * holds for the wrapped client and for each of them, or is not made. A bare
+ * identifier only adds a header to a call `client` sends.
+ */
+function carriable(adapter: ProviderAdapter, client: object, credentials: Record<string, unknown> | undefined): Set<string> {
+  if (adapter.carriableParams === undefined) return new Set();
+  const carried = new Set(adapter.carriableParams(client));
+  for (const alternative of Object.values(credentials ?? {})) {
+    if (typeof alternative === "string") continue;
+    const there = adapter.carriableParams(Object(alternative) as object);
+    for (const name of carried) if (!there.has(name)) carried.delete(name);
+  }
+  return carried;
+}
+
+const UNDECLARED = (names: readonly string[], provider: string): string =>
+  `The ID Side cloud forced ${names.map((name) => `'${name}'`).join(", ")} on this '${provider}' call, which this ` +
+  "client did not declare it can carry (a provider library older than the parameter, or a mode of the provider's " +
+  "API that refuses it). The AI call was not made: a parameter that cannot be applied is not one the SDK may drop, " +
+  "nor one to send to a provider that would refuse it.";
+
 function wrapClient<T extends object>(
   client: T,
   given: WrapOptions,
@@ -440,11 +467,15 @@ function wrapClient<T extends object>(
     throw error;
   }
 
+  // A fact about the clients and their library, read once: never an option.
+  const carried = carriable(adapter, client, isRecord(options.credentials) ? options.credentials : undefined);
   for (const { target, method, id, path } of sites) {
     const record = target as Record<PropertyKey, unknown>;
     const original = record[method];
     if (typeof original !== "function") continue;
     if (isEnforced(original)) continue; // already enforced
+    // Every resolved site is one of the descriptor's own: the find cannot miss.
+    const declarable = adapter.descriptor.callSites.find((site) => site.id === id)!.declarableParams;
     record[method] = makeEnforced(
       original as CallMethod,
       target,
@@ -455,6 +486,7 @@ function wrapClient<T extends object>(
       transportScope,
       wrapState,
       routedScopes,
+      { declarable, declared: declarable.filter((name) => carried.has(name)) },
       router,
     );
   }
@@ -903,6 +935,33 @@ function transportProvenance(
 }
 
 /**
+ * What one call site may be forced only once declared, and what this client
+ * declares of it (both sorted), read at `wrap()`.
+ */
+interface Declaration {
+  readonly declarable: readonly string[];
+  readonly declared: readonly string[];
+}
+
+/**
+ * Refuse a forced parameter this call should have declared and did not.
+ *
+ * The cloud forces a `requires: "declared"` parameter only on a call that
+ * declared it. Forced anyway — by a cloud that did not read the declaration,
+ * or a stand-in that ignores it — it would be dropped without a word by an
+ * older `@google/genai` (the call going out without it under a proof that
+ * says it was forced) or refused by Vertex AI mode after the proof was signed.
+ * Stopped here instead, before anything leaves. A forced name the descriptor
+ * does not mark this way is applied as it always was.
+ */
+function refuseUndeclared(declaration: Declaration, paramsForced: Record<string, unknown>, provider: string): void {
+  const undeclared = Object.keys(paramsForced)
+    .filter((name) => declaration.declarable.includes(name) && !declaration.declared.includes(name))
+    .sort();
+  if (undeclared.length > 0) throw new ConsentTokenError(UNDECLARED(undeclared, provider));
+}
+
+/**
  * Build the consent-enforcing wrapper around one provider call method.
  *
  * `callSite` is the endpoint's stable id, closed over per patched method. It
@@ -924,6 +983,7 @@ function makeEnforced(
   transportScope: object,
   wrapState: WrapState,
   routedScopes: ReadonlyMap<object, object>,
+  declaration: Declaration,
   router?: CredentialRouter,
 ): CallMethod {
   const { identityParam, ubtParam, tokenHeader } = adapter.descriptor;
@@ -1035,6 +1095,9 @@ function makeEnforced(
         ubt,
         credentialPostures: router?.postures ?? [],
         ...(cleaned.declaration !== undefined ? { contentPolicy: cleaned.declaration } : {}),
+        // Only when there is something to declare, so every other call asks
+        // with exactly the request it always asked with.
+        ...(declaration.declared.length > 0 ? { declaredParams: declaration.declared } : {}),
       });
     } catch (error) {
       // The class of what went wrong and how long it took, never the message:
@@ -1071,6 +1134,7 @@ function makeEnforced(
     let allowed: Record<string, unknown>;
     let route: Route;
     try {
+      refuseUndeclared(declaration, decision.paramsForced, adapter.name);
       // Constraints first: a refused call must not be dressed with a token and
       // forced parameters on its way to being rejected.
       allowed = adapter.applyConstraints(

@@ -221,6 +221,18 @@ class ProviderAdapter:
     def name(self) -> str:
         return self.descriptor.name
 
+    def carriable_params(self, client: Any) -> frozenset[str]:
+        """Which ``requires: "declared"`` parameters ``client`` can carry.
+
+        A fact read off the client and its library, never a choice: the cloud
+        forces such a parameter only on a call that declared it, and a call
+        that declares one it cannot carry fails at the provider after the proof
+        was signed. The generic engine knows of no such parameter, so it
+        declares none; an adapter that can read its client says what it reads.
+        """
+        del client
+        return frozenset()
+
     def get_call_sites(self, client: Any) -> list[ResolvedCallSite]:
         """Resolve every declared-and-present endpoint to intercept.
 

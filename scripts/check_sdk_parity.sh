@@ -570,6 +570,132 @@ else
 fi
 
 echo
+echo "A Gemini call that declares what its client can carry (the same authorize body, wire and journal):"
+# The one parameter a client must declare before the cloud may force it is
+# Gemini's `store`, and whether it is declared is read off the real client: a
+# stand-in declares nothing. So each SDK wraps the provider's own client —
+# `google-genai` and `@google/genai` — with its Google transport stubbed, and
+# the real HTTP consent client on a stubbed cloud that forces `store: false`.
+# A Developer API client declares it and sends `store: false` over the
+# caller's `store: true`; a Vertex AI client declares nothing, and the forced
+# `store` stops the call before Google. The authorize bodies (keys sorted,
+# `declared_params` included), what reached Google, the outcome and the
+# journal lines of the call must match.
+gemini_allow='{"decision": "allow", "consent_state": {"retention.conversation": false}, "params_forced": {"store": false},
+  "mode": "test", "act_token": "act.jwt.token", "token_id": "act_01k4f9h2m3", "expires_at": "2026-09-12T12:00:00Z",
+  "source": "default_policy", "legal_basis": "legitimate_interest", "binding": "user_id"}'
+py=$(cd packages/python && uv run python -c "
+import json, logging, sys
+import httpx
+from google import genai
+from google.genai import types
+from idside import consent
+from idside._transport import HttpConsentClient
+
+journal = []
+class Journal(logging.Handler):
+    def emit(self, record):
+        journal.append(record.getMessage())
+log = logging.getLogger('idside')
+log.addHandler(Journal())
+log.setLevel(logging.DEBUG)
+
+allow = json.loads(sys.argv[1])
+answer_ok = {'candidates': [{'content': {'role': 'model', 'parts': [{'text': 'ok'}]}, 'finishReason': 'STOP'}]}
+for label, vertex in (('developer', False), ('vertex', True)):
+    bodies, wire = [], []
+    def cloud(request):
+        if request.url.path == '/v1/content-policy':
+            return httpx.Response(200, json={'enabled': False})
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=allow)
+    def google(request):
+        request.read()
+        wire.append(json.loads(request.content))
+        return httpx.Response(200, json=answer_ok)
+    raw = genai.Client(
+        api_key='gemini-test-key',  # pragma: allowlist secret
+        vertexai=vertex,
+        http_options=types.HttpOptions(httpx_client=httpx.Client(transport=httpx.MockTransport(google))),
+    )
+    client = consent.wrap(raw, consent_client=HttpConsentClient(
+        base_url='https://cloud.parity.test', transport=httpx.MockTransport(cloud)))
+    del journal[:]
+    try:
+        client.models.generate_content(
+            model='gemini-2.5-flash', contents='hello', config={'store': True}, user_id='usr_marie_456')
+        outcome = 'sent'
+    except Exception as exc:
+        outcome = type(exc).__name__ + ': ' + str(exc)
+    print(label, 'authorize', json.dumps(bodies[0], sort_keys=True, separators=(',', ':')))
+    print(label, 'outcome', outcome)
+    print(label, 'google', json.dumps([body.get('store', 'absent') for body in wire]))
+    for line in journal:
+        if line.split(' ', 1)[0] in ('authorize', 'enforced', 'refused'):
+            print(label, 'journal', line)
+" "$gemini_allow" | mask)
+nd=$(cd packages/node && NODE_DEBUG=idside node --experimental-strip-types -e "
+import {GoogleGenAI} from '@google/genai';
+import {wrap} from './src/consent.ts';
+import {HttpConsentClient} from './src/transport.ts';
+
+const allow = process.argv[1];
+const answerOk = {candidates: [{content: {role: 'model', parts: [{text: 'ok'}]}, finishReason: 'STOP'}]};
+const sorted = (value) => Array.isArray(value) ? value.map(sorted)
+  : value !== null && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]))
+    : value;
+// util.debuglog writes to stderr as each line is emitted; stdout carries the
+// rest, so each journal line is printed in its place by wrapping that stream.
+const journal = [];
+const write = process.stderr.write.bind(process.stderr);
+process.stderr.write = (chunk, ...rest) => {
+  for (const line of String(chunk).split('\n')) {
+    const match = /^IDSIDE [0-9]+: (.*)$/.exec(line);
+    if (match) journal.push(match[1]);
+  }
+  return write(chunk, ...rest);
+};
+for (const [label, vertex] of [['developer', false], ['vertex', true]]) {
+  const bodies = [], wire = [];
+  const cloud = new HttpConsentClient('https://cloud.parity.test', {
+    fetch: async (url, init) => {
+      if (new URL(url).pathname === '/v1/content-policy') return new Response(JSON.stringify({enabled: false}), {status: 200});
+      bodies.push(JSON.parse(init.body));
+      return new Response(allow, {status: 200, headers: {'content-type': 'application/json'}});
+    },
+  });
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    wire.push(JSON.parse(input instanceof Request ? await input.clone().text() : init.body));
+    return new Response(JSON.stringify(answerOk), {status: 200, headers: {'content-type': 'application/json'}});
+  };
+  const client = wrap(new GoogleGenAI({apiKey: 'gemini-test-key', vertexai: vertex}) /* pragma: allowlist secret */, {consentClient: cloud});
+  journal.length = 0;
+  let outcome;
+  try {
+    await client.models.generateContent({model: 'gemini-2.5-flash', contents: 'hello', config: {store: true}, user_id: 'usr_marie_456'});
+    outcome = 'sent';
+  } catch (error) {
+    outcome = error.constructor.name + ': ' + error.message;
+  }
+  globalThis.fetch = original;
+  console.log(label, 'authorize', JSON.stringify(sorted(bodies[0])));
+  console.log(label, 'outcome', outcome);
+  console.log(label, 'google', JSON.stringify(wire.map((body) => 'store' in body ? body.store : 'absent')));
+  for (const line of journal) {
+    if (['authorize', 'enforced', 'refused'].includes(line.split(' ', 1)[0])) console.log(label, 'journal', line);
+  }
+}" "$gemini_allow" 2>/dev/null | mask)
+if [ "$py" = "$nd" ]; then
+  echo "$py" | sed 's/^/  ✅ /'
+else
+  echo "  ❌ DIVERGENCE"
+  diff <(echo "$py") <(echo "$nd") | sed 's/^/     /'
+  status=1
+fi
+
+echo
 echo "Prompt cleaning (both engines on the same seeded texts, and the digests they declare):"
 # The shared vectors pin what each test suite expects; this runs both engines
 # side by side on text neither suite has seen — seeded token soup mixing every

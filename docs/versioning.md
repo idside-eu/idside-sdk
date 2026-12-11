@@ -72,6 +72,7 @@ new provenance or legal basis must not stop older SDKs. From that, exactly:
 | Require a **new request** field | ❌ | Older SDKs do not send it. |
 | Stop accepting a request **without** `call_site` | ❌ | An SDK that does not know the endpoint omits it. |
 | Treat a **missing** `credential_postures` as "route freely" | ❌ | Its absence means "this SDK cannot route"; see [credential routing](./providers.md#6-credential-routing). |
+| Treat a **missing** `declared_params` as "force anything" | ❌ | An optional request field the cloud reads: the parameters marked `requires: "declared"` that the client can carry. Sent only when there is something to declare, so its absence means "this client cannot carry them" — an older SDK, an older provider library, Vertex AI mode — and such a parameter is not forced on that call. See [Gemini](./providers.md#what-actually-gets-forced-in-practice). |
 
 A change that is not allowed above is not made under `/v1`. It is made at
 `/v2/authorize`, with both served side by side until the `/v1` traffic is gone.

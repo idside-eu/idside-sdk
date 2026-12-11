@@ -23,6 +23,12 @@ reads those fields: the decision still arrives from `/v1/authorize`, per call,
 per user, and an SDK that computed it locally would be deciding on your users'
 behalf with a consent state it is not allowed to hold.
 
+The one thing an SDK reads in an entry is `requires: "declared"`, which marks a
+parameter only some clients can carry (Gemini's `store`, [§4](#what-actually-gets-forced-in-practice)).
+That is not a decision either: the SDK reads off the client you wrapped whether
+it can carry the parameter, and says so in the authorize request
+(`declared_params`); the cloud still decides whether to force it.
+
 That split is deliberate:
 
 | | The **what** — which params to force | The **how** — where to put them |
@@ -452,6 +458,36 @@ adapter merges forced params into `config` and nests the token in
 `config.http_options.headers`, normalizing a `GenerateContentConfig` object to
 its dict form without mutating the caller's object.
 
+Gemini's one per-request retention lever, `store` in the generation config, is
+also one not every client can carry: Vertex AI mode refuses it, `google-genai`
+older than 2.33.0 refuses a config naming it, and `@google/genai` older than
+2.31.0 drops it from the request without an error. So the descriptor marks it
+`requires: "declared"`, and the adapter reads two facts off the client you
+wrapped — that it talks to the Gemini Developer API, and that its Google
+library carries `store` (Python: the library's `GenerateContentConfig` has the
+field; Node: the release its `User-Agent` reports) — plus the same two facts on
+every client named in `credentials=`, since a call may leave on any of them.
+When all hold, the authorize request lists `declared_params: ["store"]` and the
+cloud may force `store: false`; otherwise the request is the one it always was,
+nothing is forced, and the call's certificate records that the refusal was not
+applied. Nothing in your code chooses this, and nothing needs writing:
+`wrap()` has no option for it. A `store: true` you pass yourself is hashed as
+written and then overwritten by the forced `false`, as on OpenAI. Should a
+cloud answer force `store` on a call that did not declare it, the SDK raises
+`ConsentTokenError` before anything is sent to Google.
+
+The cloud forces it where an organization's policy refuses conversation
+retention. An application that asks its visitors through the Preference Center
+is answered as it was before: nothing is forced for it, whatever its client
+declares.
+
+What `store: false` does at Google: it keeps the request out of the project's
+Gemini API logs (on by default for paid-tier projects created on or after
+2026-10-26, kept up to 55 days), and takes precedence over the project's
+logging setting. It does not touch abuse monitoring, a separate 55-day
+retention with no per-request control (see `human_review` in the
+[privacy matrix](./providers-privacy-matrix.md)).
+
 ### Protected parameters
 
 `params_forced` is filtered before it is applied: the descriptor's
@@ -477,7 +513,7 @@ SDK constants, and they can change without an SDK release.
 | --- | --- | --- |
 | OpenAI | `{"store": false}`, plus `{"background": false}` on `responses.create` and `{"prompt_cache_retention": "in_memory"}` | the only provider with several per-request retention levers, on the wire today |
 | Anthropic | `{}` | its per-request lever, `inference_geo`, chooses between `global` and `us` — neither of which answers *inside my region*, so no option forces it and the allowlist is empty (see the [privacy matrix](./providers-privacy-matrix.md)) |
-| Gemini | `{}` | the Gemini API exposes no per-request no-training parameter — retention and training controls are account-level |
+| Gemini | `{"store": false}` on a client that declared it can carry it, `{}` otherwise | `store` keeps the request out of the project's Gemini API logs; it is forced only on a Developer API client whose Google library carries it (`google-genai` >= 2.33.0, `@google/genai` >= 2.31.0), see above. Training controls stay account-level |
 | Mistral | `{"store": false}` on `beta.conversations.start`, `{}` everywhere else | `chat.complete` is stateless and has no such parameter; this is why the allowlist is per endpoint |
 | DeepSeek | `{}` | its terms reserve training on API input and it exposes no per-request control |
 
@@ -539,7 +575,7 @@ A descriptor is a small JSON file validated against
 | `reserved_headers` | no | `[]` | headers that select a credential, account or project (`Authorization`, `X-Api-Key`…): a per-call header with one of these names is refused, case-insensitively; `token_header` is always reserved |
 | `forceable_params` | no | `[]` | the union of every call site's list — a derived convenience, pinned to the sites by a test |
 | `call_sites[].tool_fields` | no | `[]` | every other argument of that endpoint that can hand the model a tool: `path` (Python spelling), optional `js_path`, and `kind` — `definitions`, `enabler` or `input_items` (with `item_types`) |
-| `enforcement` | no | `{}` | per consent option, how far this provider lets us honour the answer (`level`: `enforced`, `contractual`, `account`, `absent` — the API does not do the processing at all — or `unsupported`; for an `enforced` one the parameters with their `when` / `value` / `models.only` or `models.except`; for a `contractual` one, `protective`: whether the terms rule the processing out or allow it). Read by the cloud and by the privacy matrix; in an SDK only by the consent helpers (`decidable_options()` / `disclosures()`, which read `level`, `protective` and `routable`), never on the enforcement path |
+| `enforcement` | no | `{}` | per consent option, how far this provider lets us honour the answer (`level`: `enforced`, `contractual`, `account`, `absent` — the API does not do the processing at all — or `unsupported`; for an `enforced` one the parameters with their `when` / `value` / `models.only` or `models.except`, and `requires: "declared"` on a parameter only some clients can carry; for a `contractual` one, `protective`: whether the terms rule the processing out or allow it). Read by the cloud and by the privacy matrix; in an SDK by the consent helpers (`decidable_options()` / `disclosures()`, which read `level`, `protective`, `routable`, and `requires`: an `enforced` option whose every parameter carries it is not put to a visitor) and, on the enforcement path, only for `requires`: which parameters a call site must declare before the cloud may force them |
 | `credential_routing` | no | — | how a developer provisions one credential per privacy posture; its **presence** is what lets an SDK accept `credentials=` (§6) |
 | `notes` | no | — | human-readable quirks; SDKs must not interpret it |
 | `content` | yes | — | what prompt cleaning reads on this provider: the keys it never scans or changes, and the attachments it leaves alone ([prompt cleaning](./prompt-cleaning.md#what-is-read)) |

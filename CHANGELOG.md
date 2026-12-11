@@ -14,6 +14,45 @@ version number promises — and what it deliberately does not — is
 
 ## [Unreleased]
 
+### Added
+
+- **Gemini: a refusal of conversation storage is now applied, as
+  `store: false`.** Google added a per-request `store` to the generation
+  config; it keeps the request out of the project's Gemini API logs (on by
+  default for paid-tier projects created on or after 2026-10-26, kept up to 55
+  days). It does not change abuse monitoring, a separate retention with no
+  per-request control. Not every client can carry it, so the SDK reads two
+  facts off the client you wrapped — that it talks to the Gemini Developer API
+  (not Vertex AI, which refuses the field), and that its Google library sends
+  the field: **`google-genai` 2.33.0** or later, **`@google/genai` 2.31.0** or
+  later — and declares it in the authorize request (`declared_params:
+  ["store"]`); the cloud forces it on that call only, where an organization's
+  policy refuses it. For an application that asks its visitors nothing
+  changes: `decidable_options()` / `decidableOptions()` still leave that
+  question out for Gemini, and `disclosures()` still reports it `not_offered`.
+  With an older library or on Vertex AI, nothing changes either: the call goes out as before and its certificate
+  records that the refusal was not applied. **Nothing to write in your code**:
+  `wrap()` has no option for it. To have it applied, upgrade the Google
+  library. A `config.store: true` you pass yourself is hashed as written and
+  overwritten by the forced `false`, as on OpenAI.
+- `declared_params` is a new optional field of the authorize request, sent only
+  when there is something to declare: every other call sends exactly the body
+  it sent before, and its absence means "this client cannot carry it", never
+  "force anything" ([versioning §1.1](./docs/versioning.md#11-what-the-cloud-may-and-may-not-change-under-v1)).
+  Request hashes are unchanged. A descriptor parameter can now carry
+  `requires: "declared"` (descriptor schema).
+
+### Fixed
+
+- **A forced parameter a Gemini client cannot carry no longer fails after the
+  certificate was signed, or vanishes.** Forced on a call that did not declare it, it
+  used to raise a pydantic `ValidationError` inside `google-genai` (Python) or
+  be dropped by `@google/genai` without a word, the call leaving without it
+  under a certificate saying it was forced (Node). Both SDKs now raise
+  `ConsentTokenError` before anything is sent to Google. A forced parameter
+  the descriptor does not mark `requires: "declared"` is applied as it always
+  was.
+
 ### Docs
 
 - **Every plan stops at its quota.** `QuotaExceededError` (HTTP 402) is no

@@ -426,6 +426,12 @@
                     "type": "string"
                   }
                 },
+                "requires": {
+                  "enum": [
+                    "declared"
+                  ],
+                  "description": "Present when the parameter can only be carried by some clients — a floor on the provider's own library, a mode of the API. `declared`: the cloud forces it only for a client whose authorize request lists the name in `declared_params`; to any other client it forces nothing, and the proof of that call records the option as not applied. Absent: forced for every client, as before. The SDK reads what its wrapped client can carry; a developer cannot set it."
+                },
                 "conditions": {
                   "type": "string",
                   "description": "When this parameter's enforcement applies — a model floor, a billing tier, an accepted set of values. `enforced` is rarely unconditional."

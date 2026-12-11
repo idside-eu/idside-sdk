@@ -35,6 +35,16 @@ export interface ProviderAdapter {
    */
   requestPayload?(params: Record<string, unknown>): Record<string, unknown>;
   /**
+   * Which `requires: "declared"` parameters `client` can carry.
+   *
+   * A fact read off the client and its library, never a choice: the cloud
+   * forces such a parameter only on a call that declared it, and a call that
+   * declared one it cannot carry would see it dropped or refused at the
+   * provider after the proof was signed. Optional: an adapter without it
+   * declares nothing, as the generic engine does.
+   */
+  carriableParams?(client: object): ReadonlySet<string>;
+  /**
    * Honour the cloud's non-parameter constraints on this call, returning the
    * request body to send — or throwing if the call must not happen at all.
    *

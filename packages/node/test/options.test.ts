@@ -74,6 +74,12 @@ test("says which providers will honour each answer", () => {
 // its settings are `global` and `us`, and neither answers "inside my region" for
 // a European user, whose region we never learn. The popup asked the question and
 // nothing acted on the answer.
+//
+// Gemini stays at 1 although Google added a per-request `store` to the
+// generation config: that parameter is reserved for a client that declares it
+// can carry it (`requires: declared`), and the cloud forces it under an
+// organization's policy only. A visitor's answer would act on some clients and
+// not on others, so it is no question to put to them.
 // Mirrors test_options.py.
 for (const [provider, expected] of [
   ["openai", 3],
@@ -104,6 +110,49 @@ test("a provider whose answers are all elsewhere is not hidden", () => {
     ["agentic_tools"], // and nothing else: the rest is account-level
   );
   assert.ok(disclosures(["gemini"]).length > 0, "then the rest must appear as disclosures");
+});
+
+// Gemini's `store` is forced under an organization's policy only. To a user it
+// is what it was before Google added the parameter: a refusal this provider's
+// API offers them no way to apply. Mirrors test_options.py.
+test("a parameter reserved for a declaring client is told, not asked", () => {
+  const told = new Map(disclosures(["gemini"]).map((d) => [d.option.name, d]));
+
+  const conversation = told.get("retention.conversation");
+  assert.equal(conversation?.kind, "not_offered");
+  assert.deepEqual(conversation?.byProvider, { gemini: "unsupported" });
+  // Next to a provider that sends a real parameter to every client, the
+  // question is asked, and Gemini is not among those that apply it.
+  const asked = new Map(decidableOptions(["gemini", "openai"]).map((o) => [o.name, o]));
+  assert.deepEqual(asked.get("retention.conversation")?.enforcedBy, ["openai"]);
+});
+
+// No descriptor mixes the two kinds today, so a synthetic one does. An option is
+// still a question while one of its parameters reaches every client; it stops
+// being one only when all of them are reserved. The bundled JSON is the very
+// object the helpers read, so it is set and put back here. Mirrors
+// test_options.py.
+test("one parameter every client carries keeps the question", () => {
+  const params = (
+    rawDescriptors().get("openai")?.enforcement as Record<string, { params: { name: string; requires?: string }[] }>
+  )["retention.conversation"]!.params;
+  assert.deepEqual(
+    params.map((param) => param.name),
+    ["store", "background"],
+  );
+  const enforcedBy = () =>
+    decidableOptions(["openai"]).find((o) => o.name === "retention.conversation")?.enforcedBy ?? [];
+  try {
+    params[0]!.requires = "declared";
+    assert.deepEqual(enforcedBy(), ["openai"]);
+
+    params[1]!.requires = "declared";
+    assert.deepEqual(enforcedBy(), []);
+    const told = disclosures(["openai"]).find((d) => d.option.name === "retention.conversation");
+    assert.deepEqual(told?.byProvider, { openai: "unsupported" });
+  } finally {
+    for (const param of params) delete param.requires;
+  }
 });
 
 test("a name that is not a known provider never becomes a path", () => {

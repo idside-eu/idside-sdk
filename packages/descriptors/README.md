@@ -18,6 +18,12 @@ about a provider, and because the second copy of them, hand-kept in a database,
 drifted from this one until three options were asked in the consent dialog and
 forced nothing at all.
 
+A parameter only some clients can carry adds `requires: "declared"` (Gemini's
+`store`: Vertex AI mode refuses it, older Google libraries cannot send it). The
+SDKs read that one key: each reads off the wrapped client whether it can carry
+the parameter and lists it in the authorize request's `declared_params`; the
+cloud forces it on such a call and on no other.
+
 Every `enforcement` entry has a `level`: `enforced`, `contractual`, `account`,
 `absent` or `unsupported`, each defined under `enforcement_levels` in
 `consent-options.json`. `absent` — the provider does not perform the processing

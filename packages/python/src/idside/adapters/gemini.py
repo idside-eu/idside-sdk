@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+from collections.abc import Mapping
 from typing import Any
 
 from idside.adapters.base import ProviderAdapter, _merge_headers
@@ -46,6 +47,40 @@ def _resumes_on_its_own() -> bool:
     return "automatic_continuation" in fields
 
 
+@functools.cache
+def _config_fields() -> frozenset[str]:
+    """The fields the installed google-genai's ``GenerateContentConfig`` takes.
+
+    Read off the library's own config model, as :func:`_resumes_on_its_own`
+    reads it, rather than off a version number: ``store`` is a field from
+    google-genai 2.33.0, and an older library refuses a config naming it before
+    sending — after the cloud signed the proof. No library, or a model of
+    another shape, is a library that carries nothing.
+    """
+    try:
+        types = importlib.import_module("google.genai.types")
+    except ImportError:
+        return frozenset()
+    config = getattr(types, "GenerateContentConfig", None)
+    fields = getattr(config, "model_fields", None)
+    return frozenset(fields) if isinstance(fields, Mapping) else frozenset()
+
+
+def _developer_api(client: Any) -> bool:
+    """Whether ``client`` plainly talks to the Gemini Developer API.
+
+    ``client.vertexai`` is ``False`` there and ``True`` in Vertex AI mode
+    (``vertexai=True`` or ``enterprise=True``), which refuses ``store``.
+    Anything else — absent, ``None``, another type, or a read that raises —
+    is a mode this SDK cannot vouch for.
+    """
+    try:
+        mode = client.vertexai
+    except Exception:  # an unreadable mode declares nothing
+        return False
+    return mode is False
+
+
 def _as_dict(value: Any, what: str) -> dict[str, Any]:
     """Return ``value`` as a fresh plain dict (None → {}, Pydantic → dump)."""
     if value is None:
@@ -66,6 +101,21 @@ def _as_dict(value: Any, what: str) -> dict[str, Any]:
 
 class GeminiAdapter(ProviderAdapter):
     """Descriptor-driven engine specialized for ``google-genai`` mechanics."""
+
+    def carriable_params(self, client: Any) -> frozenset[str]:
+        """The declarable parameters this client's config can carry.
+
+        ``store`` reaches Google as ``config.store`` on the Developer API only,
+        and only from the google-genai release whose config model has the
+        field. Both are read off the client and the installed library; nothing
+        a developer passes to ``wrap()`` changes the answer.
+        """
+        if not _developer_api(client):
+            return frozenset()
+        declarable = frozenset().union(
+            *(site.declarable_params for site in self.descriptor.call_sites)
+        )
+        return declarable & _config_fields()
 
     def apply(
         self,
