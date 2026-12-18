@@ -364,8 +364,22 @@ for rules that revision sets to *block* — is recorded in the organization's
 ledger as a blocked call, with its own certificate number (`evt_…`, which
 `GET /v1/verify/{number}` answers with `status: "blocked"`). That entry is the
 SDK's declaration and says so: the cloud never sees the prompt, so it records
-what the report carries and nothing more. The report is sent best effort; one
-lost on the way leaves no entry, and the call is blocked all the same.
+what the report carries and nothing more.
+
+ID Side signs that declaration the moment it receives it, under its
+`ledger-…` key and a `typ` of its own (`idside-content-block+jwt`). The
+signature says that the SDK declared this block, at that time, under the
+policy of that digest, with those counts per rule; it does not say that ID
+Side saw the call. The declaration's `declared_by: "sdk"` is part of what is
+signed. It is not an ACT and nothing a call could carry: `verify_act()`
+refuses it. `GET /v1/verify/{number}` answers `signed` and `kid` for it, and
+the signed certificate reaches the organization with its ledger (dashboard
+and export).
+
+The report is sent best effort; one lost on the way leaves no entry, and the
+call is blocked all the same. The cloud answers a report `204`, as before.
+When it cannot sign at that moment it answers `503` and records nothing.
+Neither SDK reads that answer: `ContentBlockedError` is raised either way.
 
 The answer may carry `content_policy: {"status", "digest"}`. `applied` means
 the declaration checked out; `outdated` means a newer policy exists, or that

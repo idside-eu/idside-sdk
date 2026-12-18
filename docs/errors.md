@@ -930,8 +930,9 @@ AI provider, and not to ID Side, which receives only the rule ids and counts,
 with the provider and model the call asked for (best effort, on
 `POST /v1/content-events`; see [what the report carries](./prompt-cleaning.md#what-the-cloud-is-told)),
 and never asks `/v1/authorize`. A report the cloud keeps is recorded in the
-organization's ledger as a blocked call, declared by the SDK; a report lost on
-the way leaves no entry, and the call is blocked all the same.
+organization's ledger as a blocked call, declared by the SDK, and ID Side signs
+that declaration when it receives it; a report lost on the way leaves no entry,
+and the call is blocked all the same.
 
 `blocked` maps each rule to how many times it matched — a catalogue rule id
 (`credit_card`), `custom:<LABEL>` for an entry the organization added,
