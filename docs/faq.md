@@ -294,7 +294,8 @@ answers *"is this token genuine, and is it still valid?"* and deliberately omits
 `sub` and `consent_state`: an endpoint that revealed a person's choices to anyone
 holding a token id would be a privacy hole dressed as transparency. It also
 answers the number (`evt_…`) of a held or a blocked call's certificate, `held`
-or `blocked`: those calls have no token. Full procedure and response shape in
+or `blocked`: those calls have no ACT, and a held call's answer says whether ID
+Side signed its refusal (`signed`, `kid`). Full procedure and response shape in
 [`spec/act-token.md` §5](./spec/act-token.md#5-verification).
 
 ## Can the SDK be bypassed?

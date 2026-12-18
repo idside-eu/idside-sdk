@@ -370,7 +370,9 @@ way to make an AI call through the SDK and *not* leave a trace.
 
 Two kinds of entry record a call that did not go out. A call the policy
 [held](./errors.md#policy_hold--a-call-the-policy-held) leaves its certificate of
-refusal — an entry, never a token — whose number the 403 gives. A call the SDK
+refusal — an entry that ID Side signs the moment the call is held, under its
+`ledger-…` key, and never an ACT: no call can carry it — whose number the 403
+gives. A call the SDK
 blocked under the [prompt-cleaning policy](./prompt-cleaning.md#what-the-cloud-is-told)
 is entered from the SDK's report, as the SDK's declaration: the cloud never sees
 the prompt, and a report lost on the way leaves no entry.
@@ -379,8 +381,9 @@ An export of the ledger is sealed: ID Side signs the file it delivers, under a
 key of its own published with the others (`ledger-…`), so anyone holding the
 file can check, on the public page `https://sdk.idside.eu/verify` and without
 the file leaving their browser, that it is what ID Side delivered and that its
-chain is intact. The seal dates the file, not each entry, and no single entry
-is signed on its own.
+chain is intact. The seal dates the file. Inside it, the entry of each held
+call also carries its own certificate, signed when the call was held; the
+other entries rest on the chain and on the seal.
 
 ## 8. Naming the end user: `user_id` vs UBT
 

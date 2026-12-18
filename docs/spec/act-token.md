@@ -414,12 +414,17 @@ The same endpoint answers for a ledger entry number (`evt_…`) that no token
 carries. The certificate of refusal of a call the policy held (the
 `certificate_id` of a [`policy_hold`](../errors.md#policy_hold--a-call-the-policy-held))
 answers `status: "held"` with `occurred_at`, `app_id`, `provider`, `model`,
-`source`, `legal_basis`, `binding` and `mode`; the entry of a call the SDK
+`source`, `legal_basis`, `binding`, `mode`, `signed` and `kid`: `signed` is
+`true` when ID Side signed the refusal as the call was held, under the
+`ledger-…` key that `kid` names (an entry written before refusals were signed
+answers `false`, with `kid: null`); the entry of a call the SDK
 reported it [blocked](../prompt-cleaning.md#what-the-cloud-is-told) answers
 `status: "blocked"` with `occurred_at`, `app_id`, `provider` and `model`
 (`null` when the report named none), `declared_by: "sdk"` and `mode`. Any other
-`evt_…` is `unknown`. Neither is a token: there is nothing to verify locally,
-and nothing a call could carry.
+`evt_…` is `unknown`. Neither is an ACT and neither is anything a call could
+carry; `verify_act()` refuses a held call's certificate, whose `typ` is not an
+ACT's. The signature itself is not in this answer: it reaches the organization
+with its ledger (dashboard and export).
 
 ### `status: "revoked"` — and why you must read the reason
 

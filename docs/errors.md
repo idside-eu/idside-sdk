@@ -300,8 +300,10 @@ Only on a strainer, under an organization's policy
 When your policy cannot apply to a call (a provider without that setting): if
 the strainer blocks that provider, the call is held;
 otherwise it goes through, with the deviation signed in its certificate. This is
-the held call: `/v1/authorize` answers 403, no token is signed, and the provider
-is never called.
+the held call: `/v1/authorize` answers 403, no authorization token is issued, and
+the provider is never called. ID Side signs the refusal itself instead (below); when
+it cannot sign at that moment, the answer is the `503` any authorization gets then,
+nothing is recorded, and the call is not sent either.
 
 ```json
 {
@@ -321,8 +323,9 @@ message, the cloud's `title` and `detail`; every held call is also listed on the
 organization's ID Side dashboard.
 
 `certificate_id` is the number of the held call's certificate of refusal: the
-entry the hold leaves in the organization's ledger, never a token, nothing a
-call could carry. Neither SDK reads the field; the cloud's `detail` names the
+entry the hold leaves in the organization's ledger, signed by ID Side when the
+call is held. It is not an ACT and nothing a call could carry: its `typ` is not
+an ACT's, and `verify_act()` refuses it. Neither SDK reads the field; the cloud's `detail` names the
 same number, so the message carries it, and `GET /v1/verify/{certificate_id}`
 answers `status: "held"` ([spec §5](./spec/act-token.md#5-verification)). It is
 absent when the entry could not be written — the call is held all the same, and
